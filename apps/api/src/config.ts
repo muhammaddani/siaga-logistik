@@ -11,6 +11,10 @@ const Env = z.object({
   /** Menentukan pergantian hari untuk kedaluwarsa dan laporan. */
   APP_TIMEZONE: z.enum(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']).default('Asia/Jakarta'),
   LOG_LEVEL: z.string().default('info'),
+  /** off: notifikasi tetap diantrekan tetapi tidak dikirim ke layanan push. Untuk uji. */
+  PUSH_DELIVERY: z.enum(['on', 'off']).default('on'),
+  /** Kontak operator untuk layanan push (https: atau mailto:). Bawaannya APP_ORIGIN bila HTTPS. */
+  PUSH_CONTACT: z.string().optional(),
   WEB_DIR: z.string().optional(),
   MIGRATIONS_DIR: z.string().default(fileURLToPath(new URL('../migrations', import.meta.url))),
 });
@@ -28,6 +32,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     trustedProxies: parsed.TRUSTED_PROXIES,
     timezone: parsed.APP_TIMEZONE,
     logLevel: parsed.LOG_LEVEL,
+    pushDelivery: parsed.PUSH_DELIVERY === 'on',
+    pushContact:
+      parsed.PUSH_CONTACT ??
+      (appOrigin.protocol === 'https:' ? appOrigin.origin : 'mailto:operator@siaga.invalid'),
     webDir: parsed.WEB_DIR,
     migrationsDir: parsed.MIGRATIONS_DIR,
   };

@@ -244,6 +244,15 @@ Untuk operasi baru di tempat lain, buat pemasangan baru dengan database kosong.
 - Jangan simpan `.env` atau berkas cadangan di Git.
 - Laporkan celah keamanan lewat jalur di [SECURITY.md](../../SECURITY.md).
 
+### Notifikasi ke HP
+
+Notifikasi berjalan tanpa pengaturan tambahan. Yang perlu diperhatikan:
+
+- **Server harus bisa menghubungi layanan push browser** di internet lewat HTTPS: `fcm.googleapis.com` (Chrome, Edge Android), `updates.push.services.mozilla.com` (Firefox), `*.push.apple.com` (iPhone dan Safari), dan `*.notify.windows.com` (Edge di Windows). Kalau firewall membatasi lalu lintas keluar, izinkan alamat-alamat ini.
+- **Kunci VAPID** dibuat otomatis sekali dan disimpan di database, jadi ikut tercadangkan. Kalau database dibuat baru tanpa memulihkan cadangan, setiap petugas perlu menekan **Aktifkan notifikasi** lagi.
+- `PUSH_CONTACT` (tidak wajib) diisi alamat `mailto:` atau `https:` yang bisa dihubungi penyedia layanan push bila ada masalah. Bawaannya alamat aplikasi.
+- `PUSH_DELIVERY=off` mematikan pengiriman, misalnya di pemasangan percobaan. Notifikasi tetap diantrekan.
+
 ### Batas permintaan
 
 Aplikasi menahan permintaan yang berlebihan dan menjawab **"Terlalu banyak percobaan"**:

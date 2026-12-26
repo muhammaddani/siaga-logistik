@@ -321,6 +321,17 @@ export const Created = z.object({ id });
 export const Ok = z.object({ ok: z.literal(true) });
 export const ApiError = z.object({ code: z.string(), message: z.string() });
 
+/** Langganan Web Push dari PushSubscription.toJSON() di browser. */
+export const PushSubscriptionInput = z.object({
+  endpoint: z.url().max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+export type PushSubscriptionInput = z.infer<typeof PushSubscriptionInput>;
+export const PushEndpointInput = z.object({ endpoint: z.url().max(1000) });
+export const PushKey = z.object({ publicKey: z.string() });
+export const PushTestResult = z.object({ devices: z.number().int() });
+export type PushTestResult = z.infer<typeof PushTestResult>;
+
 export type Role = (typeof ROLES)[number];
 export type User = z.infer<typeof User>;
 export type UserAccount = z.infer<typeof UserAccount>;

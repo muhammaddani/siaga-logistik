@@ -57,6 +57,16 @@ Foto disimpan sebagai `bytea` di PostgreSQL, bukan di folder atau layanan penyim
 - Foto dikirim sebagai berkas mentah, bukan base64 di dalam JSON, dan lewat antrean luring yang sama dengan catatan lain. IndexedDB menyimpan Blob apa adanya.
 - Server mengenali jenis gambar dari isinya, bukan dari header. Tabelnya hanya bisa ditambah, foto yang sama dalam satu kiriman tercatat sekali, dan SHA-256 setiap foto masuk rantai audit.
 
+### Notifikasi ke HP
+
+Notifikasi memakai Web Push standar: tanpa akun pihak ketiga, dan isinya terenkripsi ujung ke ujung, sehingga layanan push browser tidak bisa membacanya.
+
+- **Kotak keluar dalam transaksi.** Notifikasi dicatat di tabel `notifications` dalam transaksi yang sama dengan kejadiannya, lalu `NOTIFY` membangunkan pekerja setelah transaksi tersimpan. Kejadian yang batal tidak pernah memberi tahu siapa pun, dan notifikasi tidak hilang bila server mati sebelum sempat mengirim.
+- Pekerja mengambil antrean dengan `FOR UPDATE SKIP LOCKED` dan jatah waktu, mencoba ulang dengan jeda yang makin panjang saat layanan push sibuk atau galat, dan membuang langganan yang dijawab 404, 410, atau 403.
+- Kunci VAPID dibuat sekali dan disimpan di `app_settings`, jadi ikut tercadangkan. Kalau kunci hilang, setiap perangkat perlu mengaktifkan ulang.
+- Alamat langganan hanya boleh mengarah ke layanan push resmi (Google, Mozilla, Apple, Microsoft), agar server tidak bisa disuruh menghubungi alamat internal (SSRF).
+- Langganan dilepas saat pengguna keluar, saat kata sandinya direset, atau saat akunnya dinonaktifkan, agar HP yang hilang atau dipakai bergantian tidak menerima kabar milik orang lain.
+
 ### 5. Jejak audit berantai
 
 Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan diserialkan dengan advisory lock. Ini membatasi jumlah tulis per detik, dan dapat diterima untuk beban kerja logistik.

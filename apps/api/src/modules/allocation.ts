@@ -12,6 +12,7 @@ import { allow } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { insertId, rows, transaction } from '../lib/db.ts';
 import { conflict, invalid } from '../lib/errors.ts';
+import { notifyLocation } from '../lib/push.ts';
 import { changeStock, pickBatches } from '../lib/stock.ts';
 import { LINE_PROGRESS } from './requests.ts';
 import type { App, Context } from './types.ts';
@@ -192,6 +193,19 @@ export function allocationRoutes(app: App, { pool }: Context) {
             );
           }
           shipmentIds.push(id);
+        }
+        const perWarehouse = new Map<number, number>();
+        for (const group of shipments.values()) {
+          const warehouseId = group[0]?.warehouseId;
+          if (warehouseId) perWarehouse.set(warehouseId, (perWarehouse.get(warehouseId) ?? 0) + 1);
+        }
+        for (const [warehouseId, count] of perWarehouse) {
+          await notifyLocation(tx, user.id, warehouseId, {
+            title: 'Kiriman baru untuk disiapkan',
+            body: `Koordinator menyetujui ${count} kiriman. Siapkan barangnya dan cetak surat jalan.`,
+            url: '/pengiriman',
+            tag: `siapkan-${warehouseId}`,
+          });
         }
         await appendAudit(tx, {
           actorId: user.id,

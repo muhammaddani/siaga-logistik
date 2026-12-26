@@ -327,6 +327,8 @@ export function masterRoutes(app: App, { pool }: Context) {
         );
         if (updated.rowCount === 0) throw notFound('Pengguna');
         await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+        // HP yang mungkin hilang tidak boleh terus menerima kabar.
+        await tx.query('DELETE FROM push_subscriptions WHERE user_id = $1', [id]);
         await appendAudit(tx, {
           actorId: user.id,
           action: 'RESET_KATA_SANDI',
@@ -357,7 +359,10 @@ export function masterRoutes(app: App, { pool }: Context) {
         if (id === user.id) throw invalid('Anda tidak bisa menonaktifkan akun sendiri');
         const updated = await tx.query('UPDATE users SET active = $2 WHERE id = $1', [id, active]);
         if (updated.rowCount === 0) throw notFound('Pengguna');
-        if (!active) await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+        if (!active) {
+          await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+          await tx.query('DELETE FROM push_subscriptions WHERE user_id = $1', [id]);
+        }
         await appendAudit(tx, {
           actorId: user.id,
           action: active ? 'AKTIFKAN_PENGGUNA' : 'NONAKTIFKAN_PENGGUNA',

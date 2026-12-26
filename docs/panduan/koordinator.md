@@ -11,6 +11,8 @@ Untuk koordinator logistik di pusat. Anda melihat semua gudang dan posko, memutu
 > 3. **Alokasi → Hitung ulang.** Periksa usulan, ubah bila perlu → **Setujui dan kunci stok.**
 > 4. **Pengiriman:** kejar yang **Terlambat** (belum berangkat lebih dari 24 jam, atau belum tiba lebih dari 48 jam).
 >
+> **Aktifkan notifikasi** di **Akun** agar HP memberi tahu saat ada permintaan kritis atau kiriman tiba dengan selisih.
+>
 > **Bila ada masalah di lapangan**
 >
 > - Barang di kiriman ternyata kedaluwarsa atau tidak ada di rak → **batalkan kiriman** sebelum berangkat, lalu alokasikan ulang.

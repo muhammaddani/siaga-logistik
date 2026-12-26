@@ -124,6 +124,19 @@ Penyebab yang sering terjadi:
 | Anda tidak bisa menonaktifkan akun sendiri                          | Minta admin lain                                                           |
 | Ganti kata sandi sendiri lewat halaman Akun                         | Reset sandi hanya untuk akun orang lain                                    |
 
+## Notifikasi
+
+| Pesan atau keadaan                                 | Artinya dan yang dilakukan                                                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Browser ini tidak mendukung notifikasi             | Pakai Chrome atau Edge terbaru, atau pasang aplikasi di layar utama                                                                 |
+| Di iPhone, pasang aplikasi ini di layar utama dulu | Safari baru menyediakan notifikasi untuk aplikasi yang dipasang. Tekan Bagikan, lalu Tambahkan ke Layar Utama, dan buka dari sana   |
+| Notifikasi diblokir untuk situs ini                | Izin pernah ditolak. Buka pengaturan situs di browser, izinkan notifikasi, lalu muat ulang                                          |
+| Izin notifikasi ditolak                            | Sama seperti di atas                                                                                                                |
+| Belum ada perangkat dengan notifikasi aktif        | Tekan **Aktifkan notifikasi** dulu di HP ini                                                                                        |
+| Alamat notifikasi tidak dikenal                    | Browser ini memakai layanan push yang tidak dikenal. Pakai Chrome, Edge, Firefox, atau Safari                                       |
+| Notifikasi uji tidak muncul                        | Periksa pengaturan notifikasi HP untuk browser atau aplikasi ini, mode hemat baterai, dan mode jangan diganggu. Pastikan ada sinyal |
+| Tiba-tiba tidak menerima notifikasi lagi           | Kata sandi direset admin atau Anda keluar dari akun. Masuk lagi lalu aktifkan ulang                                                 |
+
 ## Pesan umum
 
 | Pesan                              | Artinya dan yang dilakukan                                                                                                                  |

@@ -20,7 +20,7 @@ Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipa
 | Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                        |
 | Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                         |
 
-Ada juga daftar "perlu tindakan" untuk tiap peran, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
+Ada juga daftar "perlu tindakan" untuk tiap peran, notifikasi ke HP untuk kabar yang perlu segera ditindaklanjuti, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
 
 Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**. Lihat [batasannya](#batasan).
 
@@ -120,7 +120,8 @@ Versi server ini bisa dicoba di komputer sendiri dengan `DOMAIN=localhost`.
 - Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Angkanya ada di [`allocation.ts`](packages/shared/src/allocation.ts).
 - Jarak dihitung garis lurus, belum memperhitungkan jalan putus.
 - Pembagian di posko dianggap mengambil stok yang lebih dulu kedaluwarsa. Bila di lapangan berbeda, samakan lewat hitung fisik.
-- Belum ada notifikasi ke ponsel atau pemindaian kode batang. Foto bukti disimpan di database, jadi rencanakan ruang disknya.
+- Notifikasi hanya lewat Web Push di browser, belum lewat WhatsApp atau SMS. Di iPhone, notifikasi baru tersedia setelah aplikasi dipasang di layar utama (iOS 16.4 ke atas).
+- Belum ada pemindaian kode batang. Foto bukti disimpan di database, jadi rencanakan ruang disknya.
 - Pemeriksaan aksesibilitas baru otomatis, belum diuji dengan pengguna pembaca layar.
 - Satu pemasangan untuk satu operasi tanggap darurat.
 - Jejak audit mendeteksi perubahan di tengah rantai. Pemotongan bagian akhir, atau penulisan ulang seluruh rantai oleh pemegang akses database, hanya ketahuan bila hash terakhir disimpan di luar sistem.

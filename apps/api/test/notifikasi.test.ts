@@ -1,0 +1,289 @@
+import { createECDH, randomBytes } from 'node:crypto';
+import type { Plan, Shipment } from '@siaga/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { generateRequestDetails, WebPushError } from 'web-push';
+import { first, rows } from '../src/lib/db.ts';
+import { deliverPending, type Send } from '../src/lib/push.ts';
+import { type Client, idOf, startTestApp, type TestApp } from './helpers.ts';
+
+let t: TestApp;
+let admin: Client;
+let koordinator: Client;
+let padang: Client;
+let agam: Client;
+let melati: Client;
+
+const device = (name: string) => ({
+  endpoint: `https://fcm.googleapis.com/fcm/send/${name}`,
+  keys: { p256dh: `kunci-${name}`, auth: `rahasia-${name}` },
+});
+
+/** Notifikasi yang sedang antre, per nama pengguna. */
+const queued = async () =>
+  rows<{ username: string; title: string; body: string; url: string }>(
+    t.pool,
+    `SELECT u.username, n.title, n.body, n.url FROM notifications n JOIN users u ON u.id = n.user_id
+     ORDER BY n.id`,
+  );
+const clearQueue = () => t.pool.query('DELETE FROM notifications');
+
+beforeAll(async () => {
+  t = await startTestApp();
+  admin = await t.login('admin');
+  koordinator = await t.login('koordinator');
+  padang = await t.login('gudang.padang');
+  agam = await t.login('gudang.agam');
+  melati = await t.login('posko.melati');
+});
+afterAll(() => t.close());
+
+describe('langganan notifikasi', () => {
+  it('hanya menerima alamat milik layanan push resmi', async () => {
+    const reject = [
+      'http://fcm.googleapis.com/fcm/send/x',
+      'https://evil.example/fcm/send/x',
+      'https://fcm.googleapis.com.evil.example/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://localhost/x',
+      'https://10.0.0.5/x',
+    ];
+    for (const endpoint of reject) {
+      const response = await melati.post('/push/subscriptions', { ...device('x'), endpoint });
+      expect([endpoint, response.statusCode]).toEqual([endpoint, 422]);
+    }
+    const accept = [
+      'https://fcm.googleapis.com/fcm/send/a',
+      'https://updates.push.services.mozilla.com/wpush/v2/b',
+      'https://web.push.apple.com/c',
+      'https://wns2-par02p.notify.windows.com/w/?token=d',
+    ];
+    for (const endpoint of accept) {
+      const response = await melati.post('/push/subscriptions', { ...device('x'), endpoint });
+      expect([endpoint, response.statusCode]).toEqual([endpoint, 200]);
+    }
+    for (const endpoint of accept) await melati.post('/push/subscriptions/remove', { endpoint });
+  });
+
+  it('kunci VAPID dibuat sekali dan tetap sama', async () => {
+    const one = (await melati.get('/push/key')).json().publicKey;
+    const two = (await padang.get('/push/key')).json().publicKey;
+    expect(one).toBe(two);
+    expect(one).toMatch(/^[A-Za-z0-9_-]{80,}$/);
+  });
+
+  it('uji notifikasi hanya bila perangkat sudah terdaftar', async () => {
+    expect((await padang.post('/push/test')).statusCode).toBe(409);
+    await padang.post('/push/subscriptions', device('padang'));
+    expect((await padang.post('/push/test')).json()).toEqual({ devices: 1 });
+    expect(await queued()).toEqual([
+      expect.objectContaining({ username: 'gudang.padang', title: 'Notifikasi aktif' }),
+    ]);
+    await clearQueue();
+  });
+});
+
+describe('siapa diberi tahu', () => {
+  beforeAll(async () => {
+    for (const [client, name] of [
+      [admin, 'admin'],
+      [koordinator, 'koordinator'],
+      [agam, 'agam'],
+      [melati, 'melati'],
+    ] as const) {
+      await client.post('/push/subscriptions', device(name));
+    }
+  });
+
+  it('permintaan kritis ke pusat, bukan ke pembuatnya; yang biasa tidak mengganggu', async () => {
+    const poskoId = await idOf(t.pool, 'locations', 'Posko Contoh Melati');
+    const ask = (urgency: string) =>
+      melati.post('/requests', {
+        poskoId,
+        urgency,
+        note: 'air habis',
+        lines: [{ itemId: 1, quantity: 5 }],
+      });
+    await ask('SEDANG');
+    expect(await queued()).toEqual([]);
+    const created = (await ask('KRITIS')).json();
+    const notes = await queued();
+    expect(notes.map((n) => n.username).sort()).toEqual(['admin', 'koordinator']);
+    expect(notes[0]).toMatchObject({ title: 'Permintaan kritis', url: '/alokasi' });
+    expect(notes[0]?.body).toContain(`#${created.id} Posko Contoh Melati`);
+    await clearQueue();
+  });
+
+  it('alokasi ke gudang asal saja, keberangkatan ke posko tujuan, selisih ke pusat', async () => {
+    const melatiId = await idOf(t.pool, 'locations', 'Posko Contoh Melati');
+    const padangId = await idOf(t.pool, 'locations', 'Gudang Contoh Padang');
+    const plan = (await koordinator.get('/allocation/plan')).json<Plan>();
+    const lines = plan.lines
+      .filter((l) => l.poskoId === melatiId && l.warehouseId === padangId)
+      .map(({ requestId, warehouseId, itemId, quantity }) => ({
+        requestId,
+        warehouseId,
+        itemId,
+        quantity,
+      }));
+    expect((await koordinator.post('/allocation/approve', { lines })).statusCode).toBe(201);
+    // Gudang Padang punya perangkat; Gudang Agam tidak terlibat.
+    expect((await queued()).map((n) => [n.username, n.title])).toEqual([
+      ['gudang.padang', 'Kiriman baru untuk disiapkan'],
+    ]);
+    await clearQueue();
+
+    const shipment = (await padang.get('/shipments'))
+      .json<Shipment[]>()
+      .find((s) => s.poskoId === melatiId && s.status === 'DISIAPKAN');
+    if (!shipment) throw new Error('Kiriman uji tidak ada');
+    await padang.post(`/shipments/${shipment.id}/dispatch`, { driverName: 'S', vehicle: 'BA 9 Z' });
+    const dispatched = await queued();
+    expect(dispatched.map((n) => n.username)).toEqual(['posko.melati']);
+    expect(dispatched[0]?.body).toContain(`Pengiriman #${shipment.id} dari Gudang Contoh Padang`);
+    await clearQueue();
+
+    const short = await melati.post(`/shipments/${shipment.id}/receive`, {
+      receiverName: 'P',
+      note: 'dua karung basah',
+      lines: shipment.lines.map((l, i) => ({
+        itemId: l.itemId,
+        expiresOn: l.expiresOn,
+        received: i === 0 ? l.quantity - 2 : l.quantity,
+      })),
+    });
+    expect(short.statusCode).toBe(200);
+    const notes = await queued();
+    expect(notes.map((n) => n.username).sort()).toEqual(['admin', 'koordinator']);
+    expect(notes[0]).toMatchObject({ title: 'Kiriman tiba dengan selisih' });
+    expect(notes[0]?.body).toContain('kurang 2 satuan: dua karung basah');
+    await clearQueue();
+  });
+});
+
+describe('pengiriman ke HP', () => {
+  const config = { pushContact: 'https://siaga.contoh.or.id' };
+
+  it('mengirim isi yang terenkripsi pustaka ke setiap perangkat, lalu menghapus antrean', async () => {
+    await koordinator.post('/push/subscriptions', device('koordinator-2'));
+    await koordinator.post('/push/test');
+    const calls: Parameters<Send>[] = [];
+    const sent = await deliverPending(t.pool, config, async (...args) => {
+      calls.push(args);
+    });
+    expect(sent).toBe(1);
+    expect(calls.map(([s]) => s.endpoint).sort()).toEqual([
+      device('koordinator').endpoint,
+      device('koordinator-2').endpoint,
+    ]);
+    const [subscription, payload, options] = calls[0] ?? [];
+    expect(subscription?.keys.p256dh).toMatch(/^kunci-koordinator/);
+    expect(JSON.parse(payload ?? '{}')).toEqual({
+      title: 'Notifikasi aktif',
+      body: expect.any(String),
+      url: '/akun',
+      tag: 'uji',
+    });
+    expect(options).toMatchObject({ TTL: 86_400, urgency: 'high', topic: 'uji' });
+    expect(options?.vapidDetails?.subject).toBe(config.pushContact);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('membuang langganan yang sudah tidak berlaku, dan mencoba ulang bila layanan push gagal', async () => {
+    await koordinator.post('/push/test');
+    const gone = device('koordinator-2').endpoint;
+    await deliverPending(t.pool, config, async (subscription) => {
+      if (subscription.endpoint === gone) throw new WebPushError('hilang', 410, {}, '', gone);
+      throw new WebPushError('sibuk', 503, {}, '', subscription.endpoint);
+    });
+    const left = await rows<{ endpoint: string }>(
+      t.pool,
+      `SELECT endpoint FROM push_subscriptions p JOIN users u ON u.id = p.user_id
+       WHERE u.username = 'koordinator'`,
+    );
+    expect(left.map((l) => l.endpoint)).toEqual([device('koordinator').endpoint]);
+    const retry = await first<{ attempts: number; later: boolean }>(
+      t.pool,
+      `SELECT attempts, next_attempt_at > now() AS later FROM notifications`,
+    );
+    expect(retry).toEqual({ attempts: 1, later: true });
+    // Belum waktunya: tidak dikirim ulang seketika.
+    let again = 0;
+    await deliverPending(t.pool, config, async () => {
+      again += 1;
+    });
+    expect(again).toBe(0);
+    await clearQueue();
+  });
+
+  it('HP dilepas saat kata sandi direset atau akun dinonaktifkan', async () => {
+    const id = await idOf(t.pool, 'users', 'Petugas Posko Melati');
+    const count = async () =>
+      (
+        await first<{ count: number }>(
+          t.pool,
+          'SELECT count(*)::int AS count FROM push_subscriptions WHERE user_id = $1',
+          [id],
+        )
+      )?.count;
+    expect(await count()).toBe(1);
+    await admin.post(`/users/${id}/password`, { password: 'sementara-12345' });
+    expect(await count()).toBe(0);
+
+    const agamId = await idOf(t.pool, 'users', 'Petugas Gudang Agam');
+    await admin.post(`/users/${agamId}/active`, { active: false });
+    const agamDevices = await first<{ count: number }>(
+      t.pool,
+      'SELECT count(*)::int AS count FROM push_subscriptions WHERE user_id = $1',
+      [agamId],
+    );
+    expect(agamDevices?.count).toBe(0);
+  });
+
+  it('melepas perangkat hanya milik sendiri', async () => {
+    const endpoint = device('admin').endpoint;
+    await koordinator.post('/push/subscriptions/remove', { endpoint });
+    const still = await first<{ count: number }>(
+      t.pool,
+      'SELECT count(*)::int AS count FROM push_subscriptions WHERE endpoint = $1',
+      [endpoint],
+    );
+    expect(still?.count).toBe(1);
+  });
+});
+
+describe('permintaan ke layanan push', () => {
+  it('ditandatangani VAPID dan terenkripsi sehingga isinya tidak terbaca di jalan', async () => {
+    // Langganan buatan dengan kunci P-256 sungguhan, seperti yang dibuat browser.
+    const browserKey = createECDH('prime256v1');
+    browserKey.generateKeys();
+    const subscription = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/kunci-asli',
+      keys: {
+        p256dh: browserKey.getPublicKey().toString('base64url'),
+        auth: randomBytes(16).toString('base64url'),
+      },
+    };
+    await t.pool.query('DELETE FROM push_subscriptions');
+    await koordinator.post('/push/subscriptions', subscription);
+    await koordinator.post('/push/test');
+    let request: ReturnType<typeof generateRequestDetails> | undefined;
+    await deliverPending(
+      t.pool,
+      { pushContact: 'https://siaga.contoh.or.id' },
+      async (s, payload, options) => {
+        request = generateRequestDetails(s, payload, options);
+      },
+    );
+    const { publicKey } = (await koordinator.get('/push/key')).json();
+    expect(request?.headers.Authorization).toMatch(
+      new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${publicKey}$`),
+    );
+    expect(request?.headers).toMatchObject({
+      'Content-Encoding': 'aes128gcm',
+      TTL: 86400,
+      Urgency: 'high',
+    });
+    expect(request?.body.length).toBeGreaterThan(100);
+    expect(request?.body.toString('latin1')).not.toContain('Notifikasi');
+  });
+});

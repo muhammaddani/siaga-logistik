@@ -663,6 +663,29 @@ check(
   }
 }
 
+// 16. Notifikasi: server tidak bisa disuruh menghubungi alamat internal (SSRF)
+{
+  const internal = [
+    'http://db:5432/',
+    'https://169.254.169.254/latest/meta-data',
+    'https://localhost:3000/api/users',
+  ];
+  const codes = [];
+  for (const endpoint of internal) {
+    const r = await req('/api/push/subscriptions', {
+      method: 'POST',
+      cookie: melati.cookie,
+      body: { endpoint, keys: { p256dh: 'x', auth: 'y' } },
+    });
+    codes.push(r.status);
+  }
+  check(
+    'Langganan notifikasi ke alamat internal ditolak',
+    codes.every((s) => s === 422),
+    codes.join(','),
+  );
+}
+
 // Laporan
 const failed = results.filter((r) => !r.pass);
 for (const r of results)

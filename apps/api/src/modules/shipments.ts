@@ -12,6 +12,7 @@ import { allow, assertLocation, currentUser } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { expiry, first, rows, type Tx } from '../lib/db.ts';
 import { conflict, forbidden, invalid, notFound } from '../lib/errors.ts';
+import { notifyCentral, notifyLocation } from '../lib/push.ts';
 import { changeStock } from '../lib/stock.ts';
 import { closeIfFulfilled } from './requests.ts';
 import type { App, Context } from './types.ts';
@@ -129,6 +130,15 @@ export function shipmentRoutes(app: App, { pool }: Context) {
           })),
           { kind: 'PENGIRIMAN', note: '', actorId: user.id, shipmentId: s.id },
         );
+        const from = await first<{ name: string }>(tx, 'SELECT name FROM locations WHERE id = $1', [
+          s.warehouseId,
+        ]);
+        await notifyLocation(tx, user.id, s.poskoId, {
+          title: 'Kiriman menuju posko',
+          body: `Pengiriman #${s.id} dari ${from?.name ?? 'gudang'} berangkat dengan ${vehicle}. Hitung isinya saat tiba.`,
+          url: '/pengiriman',
+          tag: `kiriman-${s.id}`,
+        });
         await appendAudit(tx, {
           actorId: user.id,
           action: 'BERANGKATKAN_PENGIRIMAN',
@@ -202,6 +212,18 @@ export function shipmentRoutes(app: App, { pool }: Context) {
             })),
           { kind: 'SERAH_TERIMA', note, actorId: user.id, shipmentId: s.id },
         );
+        if (missing) {
+          const to = await first<{ name: string }>(tx, 'SELECT name FROM locations WHERE id = $1', [
+            s.poskoId,
+          ]);
+          const short = lines.reduce((sum, l) => sum + l.quantity - l.received, 0);
+          await notifyCentral(tx, user.id, {
+            title: 'Kiriman tiba dengan selisih',
+            body: `Pengiriman #${s.id} ke ${to?.name ?? 'posko'} kurang ${short} satuan: ${note}`,
+            url: '/pengiriman',
+            tag: `selisih-${s.id}`,
+          });
+        }
         await appendAudit(tx, {
           actorId: user.id,
           action: missing ? 'TERIMA_DENGAN_SELISIH' : 'TERIMA_PENGIRIMAN',

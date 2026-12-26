@@ -75,6 +75,26 @@ Aplikasi ini bisa dipasang seperti aplikasi biasa, tanpa toko aplikasi. Di Chrom
 
 Setelah dipasang, aplikasi tetap bisa dibuka saat tidak ada sinyal.
 
+### Notifikasi di HP
+
+Aplikasi bisa memberi tahu lewat notifikasi HP, bahkan saat aplikasinya tertutup:
+
+| Peran              | Kabar yang diterima                                      |
+| ------------------ | -------------------------------------------------------- |
+| Petugas posko      | Kiriman yang berangkat menuju posko                      |
+| Petugas gudang     | Kiriman baru yang harus disiapkan                        |
+| Koordinator, admin | Permintaan kritis baru, kiriman yang tiba dengan selisih |
+
+Cara mengaktifkan:
+
+1. Buka **Akun**, bagian **Notifikasi di HP ini**.
+2. Tekan **Aktifkan notifikasi**, lalu pilih **Izinkan** saat browser bertanya.
+3. Tekan **Kirim notifikasi uji**. Notifikasi harus muncul dalam beberapa detik.
+
+Aktifkan di setiap HP yang Anda pakai. Di iPhone, pasang aplikasi di layar utama dulu, lalu buka dari sana, karena Safari baru menyediakan notifikasi untuk aplikasi yang dipasang. Notifikasi butuh sinyal. Kabar yang belum sampai tetap dikirim begitu HP tersambung, selama tidak lewat sehari.
+
+Saat Anda menekan **Keluar**, HP itu otomatis berhenti menerima notifikasi untuk akun Anda. Begitu juga saat admin mereset kata sandi atau menonaktifkan akun Anda.
+
 ### Bagian layar
 
 - **Menu atas** berisi halaman yang boleh Anda buka. Isinya berbeda untuk tiap peran.

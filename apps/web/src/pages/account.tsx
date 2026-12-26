@@ -1,13 +1,19 @@
 import { useMutation } from '@tanstack/react-query';
+import { PushSettings } from '../components/push.tsx';
 import { CommandForm, Field, Page } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
+import { disablePush } from '../lib/push.ts';
 import { forgetSession, useMe, useOutbox } from '../lib/store.ts';
 
 export function AccountPage() {
   const me = useMe();
   const outbox = useOutbox(me.id);
   const logout = useMutation({
-    mutationFn: () => api('/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      // HP yang dipakai bergantian tidak boleh terus menerima kabar milik orang sebelumnya.
+      await disablePush();
+      await api('/auth/logout', { method: 'POST' });
+    },
     onSuccess: forgetSession,
   });
   return (
@@ -45,6 +51,7 @@ export function AccountPage() {
             </Field>
           </CommandForm>
         </section>
+        <PushSettings />
         <section className="card stack">
           <h2>Keluar</h2>
           <p>Data tersimpan dihapus dari perangkat ini. Perlu sinyal untuk keluar.</p>

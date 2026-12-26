@@ -23,6 +23,7 @@ import { auditRoutes } from './modules/audit.ts';
 import { authRoutes } from './modules/auth.ts';
 import { masterRoutes } from './modules/master.ts';
 import { photoRoutes } from './modules/photos.ts';
+import { pushRoutes } from './modules/push.ts';
 import { reportRoutes } from './modules/reports.ts';
 import { requestRoutes } from './modules/requests.ts';
 import { shipmentRoutes } from './modules/shipments.ts';
@@ -108,7 +109,7 @@ export async function buildApp(config: Config, pool: Pool) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Siaga Logistik API', version: '0.3.0' },
+      info: { title: 'Siaga Logistik API', version: '0.4.0' },
     },
     transform: jsonSchemaTransform,
   });
@@ -142,6 +143,7 @@ export async function buildApp(config: Config, pool: Pool) {
       allocationRoutes(api, context);
       shipmentRoutes(api, context);
       photoRoutes(api, context);
+      pushRoutes(api, context);
       reportRoutes(api, context);
       auditRoutes(api, context);
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());

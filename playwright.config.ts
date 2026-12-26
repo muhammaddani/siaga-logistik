@@ -22,6 +22,8 @@ export default defineConfig({
       APP_ORIGIN: origin,
       WEB_DIR: fileURLToPath(new URL('./apps/web/dist', import.meta.url)),
       LOG_LEVEL: 'warn',
+      // Notifikasi tetap diantrekan, tetapi tidak dikirim ke layanan push sungguhan.
+      PUSH_DELIVERY: 'off',
     },
   },
 });

@@ -5,6 +5,7 @@ import { allow, assertLocation, currentUser } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { first, insertId, rows, type Tx } from '../lib/db.ts';
 import { conflict, invalid, notFound } from '../lib/errors.ts';
+import { notifyCentral } from '../lib/push.ts';
 import type { App, Context } from './types.ts';
 
 /** Kemajuan tiap baris permintaan. Sisa kebutuhan = requested - in_progress - received. */
@@ -69,9 +70,9 @@ export function requestRoutes(app: App, { pool }: Context) {
       const result = await runCommand(pool, request, async (tx, user) => {
         assertLocation(user, poskoId);
         // FOR SHARE: posko tidak bisa ditutup di tengah pencatatan.
-        const posko = await first(
+        const posko = await first<{ name: string }>(
           tx,
-          `SELECT 1 FROM locations WHERE id = $1 AND type = 'POSKO' AND active FOR SHARE`,
+          `SELECT name FROM locations WHERE id = $1 AND type = 'POSKO' AND active FOR SHARE`,
           [poskoId],
         );
         if (!posko) throw invalid('Permintaan hanya bisa dibuat untuk posko yang masih aktif');
@@ -86,6 +87,14 @@ export function requestRoutes(app: App, { pool }: Context) {
             'INSERT INTO request_lines (request_id, item_id, quantity) VALUES ($1, $2, $3)',
             [id, line.itemId, line.quantity],
           );
+        }
+        if (urgency === 'KRITIS') {
+          await notifyCentral(tx, user.id, {
+            title: 'Permintaan kritis',
+            body: `#${id} ${posko.name}: ${lines.length} jenis barang. ${note}`.trim(),
+            url: '/alokasi',
+            tag: `permintaan-${id}`,
+          });
         }
         await appendAudit(tx, {
           actorId: user.id,
