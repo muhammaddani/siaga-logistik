@@ -208,8 +208,12 @@ if (latest) {
     inBackup(`dropdb --if-exists ${scratch}`);
   }
 }
-// 6. Layanan sehat
-const health = compose('ps', '--format', '{{.Service}} {{.Health}}');
+// 6. Layanan sehat. Layanan yang baru dinyalakan ulang ditunggu dulu sampai selesai diperiksa Docker.
+let health = compose('ps', '--format', '{{.Service}} {{.Health}}');
+for (let waited = 0; / starting$/m.test(health) && waited < 90; waited += 3) {
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  health = compose('ps', '--format', '{{.Service}} {{.Health}}');
+}
 for (const service of ['app', 'db', 'backup']) {
   const line = health.split('\n').find((l) => l.startsWith(`${service} `)) ?? '';
   check(
