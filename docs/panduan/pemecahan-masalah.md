@@ -92,6 +92,17 @@ Penyebab yang sering terjadi:
 | Isi jumlah diterima untuk setiap barang yang dikirim                 | Setiap barang harus diisi, termasuk yang tidak sampai (isi 0)                                                                     |
 | Lokasi ini bukan tanggung jawab Anda                                 | Kiriman ini milik gudang atau posko lain. Periksa nama lokasi di pojok kanan atas                                                 |
 
+### Foto bukti
+
+| Pesan                                                       | Artinya dan yang dilakukan                                                                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Foto ini tidak bisa dibaca. Coba ambil ulang dengan kamera. | Jenis berkasnya tidak dikenali browser, misalnya foto HEIC dari galeri. Ambil foto langsung lewat tombol **Ambil atau pilih foto** |
+| Foto terlalu besar meski sudah dikecilkan. Coba foto lain.  | Jarang terjadi. Ambil ulang dengan resolusi kamera lebih rendah                                                                    |
+| Paling banyak 5 foto untuk satu pengiriman                  | Kiriman ini sudah punya 5 foto. Foto tidak bisa dihapus, jadi pilih foto yang paling penting                                       |
+| Foto bukti hanya bisa ditambahkan setelah barang berangkat  | Kiriman masih **Disiapkan**. Foto ditambahkan saat menerima                                                                        |
+| Berkas harus berupa foto JPEG, PNG, atau WebP               | Yang dikirim bukan foto                                                                                                            |
+| Gambar kecil foto tidak muncul                              | Melihat foto perlu sinyal. Foto yang masih di antrean baru tampil setelah terkirim                                                 |
+
 ### Kiriman tidak sampai sama sekali
 
 - **Belum berangkat:** koordinator membatalkan kiriman. Stoknya kembali ke gudang.

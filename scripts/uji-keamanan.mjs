@@ -588,6 +588,81 @@ check(
   `${c.status}, id ${a.data.id} vs ${c.data.id}`,
 );
 
+// 15. Foto bukti serah terima
+{
+  const plan = (await req('/api/allocation/plan', { cookie: koor.cookie })).data;
+  const line = plan.lines.find((l) => l.poskoId === me.locationId);
+  if (!line) {
+    check('Foto bukti: ada kiriman uji ke posko', false, 'usulan untuk posko ini kosong');
+  } else {
+    const { requestId, warehouseId, itemId, quantity } = line;
+    await req('/api/allocation/approve', {
+      method: 'POST',
+      cookie: koor.cookie,
+      body: { lines: [{ requestId, warehouseId, itemId, quantity }] },
+    });
+    const ship = (await req('/api/shipments', { cookie: koor.cookie })).data.find(
+      (s) => s.status === 'DISIAPKAN' && s.poskoId === me.locationId,
+    );
+    const origin = locations.find((l) => l.id === ship.warehouseId).name.includes('Padang')
+      ? padang
+      : await login('gudang.agam');
+    await req(`/api/shipments/${ship.id}/dispatch`, {
+      method: 'POST',
+      cookie: origin.cookie,
+      body: { driverName: 'x', vehicle: 'x' },
+    });
+    const upload = (cookie, bytes, type) =>
+      req(`/api/shipments/${ship.id}/photos`, {
+        method: 'POST',
+        cookie,
+        raw: bytes,
+        headers: { 'content-type': type },
+      });
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    );
+    const svgUp = await upload(melati.cookie, svg, 'image/svg+xml');
+    check('Foto SVG berisi skrip ditolak', svgUp.status === 415, `status ${svgUp.status}`);
+    const disguised = await upload(
+      melati.cookie,
+      Buffer.from('<html><script>alert(1)</script>'),
+      'image/jpeg',
+    );
+    check(
+      'HTML yang menyamar sebagai JPEG ditolak',
+      disguised.status === 422,
+      `status ${disguised.status}`,
+    );
+    const jpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      crypto.getRandomValues(new Uint8Array(4096)),
+    ]);
+    const neighbour = await login('posko.kenanga');
+    const foreignUp = await upload(neighbour.cookie, jpeg, 'image/jpeg');
+    check(
+      'Posko lain tidak bisa menambah foto ke kiriman ini',
+      foreignUp.status === 403,
+      `status ${foreignUp.status}`,
+    );
+    const own = await upload(melati.cookie, jpeg, 'image/jpeg');
+    const view = await req(`/api/photos/${own.data.id}`, { cookie: melati.cookie });
+    check(
+      'Foto disajikan sebagai gambar dengan nosniff (tidak bisa dijalankan browser)',
+      own.status === 201 &&
+        view.headers.get('content-type') === 'image/jpeg' &&
+        view.headers.get('x-content-type-options') === 'nosniff',
+      `${own.status}, ${view.headers.get('content-type')}`,
+    );
+    const peek = await req(`/api/photos/${own.data.id}`, { cookie: neighbour.cookie });
+    check(
+      'Posko lain tidak bisa melihat foto bukti kiriman ini',
+      peek.status === 403,
+      `status ${peek.status}`,
+    );
+  }
+}
+
 // Laporan
 const failed = results.filter((r) => !r.pass);
 for (const r of results)

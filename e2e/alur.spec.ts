@@ -1,5 +1,32 @@
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { open, signIn } from './helpers.ts';
+
+/** PNG polos 32×32 berwarna, sebagai pengganti foto kamera. Warna berbeda, foto berbeda. */
+function photo(name: string, [r, g, b]: [number, number, number]) {
+  const size = 32;
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 2, 0, 0, 0], 8); // 8 bit, RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(size).fill([r, g, b]).flat())]);
+  const buffer = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array(size).fill(row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  return { name, mimeType: 'image/png', buffer };
+}
+const loaded = (image: Element) => (image as HTMLImageElement).naturalWidth > 0;
 
 test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan selisih', async ({
   browser,
@@ -63,15 +90,37 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     const sent = Number(await input.getAttribute('max'));
     await input.fill(String(sent - 1));
     await card.getByLabel('Nama penerima').fill('Penerima Uji');
+    await card.locator('input[type=file]').setInputFiles(photo('barang-tiba.png', [200, 120, 40]));
+    await expect(card.getByAltText('Foto bukti 1 yang akan dikirim')).toBeVisible();
     await card.getByRole('button', { name: 'Konfirmasi diterima' }).click();
     await expect(card.getByText('Jelaskan selisih barang di catatan')).toBeVisible();
     await card.getByLabel('Catatan').fill('Satu basah');
     await card.getByRole('button', { name: 'Konfirmasi diterima' }).click();
     await expect(card).toContainText('selisih 1');
+    // Penolakan pertama tidak mengirim foto: hanya ada satu foto tersimpan.
+    await expect(card.getByAltText(/^Foto bukti \d dari/)).toHaveCount(1);
 
     await card.getByRole('link', { name: 'Surat jalan' }).click();
     await expect(posko.getByRole('heading', { name: 'Berita Acara Serah Terima' })).toBeVisible();
     await expect(posko.getByText('Penerima Uji')).toBeVisible();
+    await expect(posko.getByRole('heading', { name: 'Lampiran: foto bukti' })).toBeVisible();
+    await expect
+      .poll(() => posko.getByAltText(/^Foto bukti 1 pengiriman/).evaluate(loaded))
+      .toBe(true);
+  });
+
+  await test.step('foto susulan saat tidak ada sinyal terkirim setelah sinyal kembali', async () => {
+    await open(posko, 'Pengiriman');
+    const card = posko.locator(`[data-shipment="${shipmentId}"]`);
+    await posko.context().setOffline(true);
+    await card.getByText('Tambah foto bukti').click();
+    await card
+      .locator('input[type=file]')
+      .setInputFiles(photo('surat-jalan-bertanda-tangan.png', [240, 240, 230]));
+    await card.getByRole('button', { name: 'Kirim foto' }).click();
+    await expect(card.getByText('Tersimpan di perangkat')).toBeVisible();
+    await posko.context().setOffline(false);
+    await expect(card.getByAltText(/^Foto bukti \d dari/)).toHaveCount(2, { timeout: 30_000 });
   });
 
   await test.step('jejak audit utuh', async () => {

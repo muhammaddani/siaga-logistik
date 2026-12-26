@@ -49,6 +49,14 @@ Petugas lapangan hanya menambah kejadian, jadi tidak perlu CRDT atau penggabunga
 - Catatan dikirim berurutan. Bila server menolak isinya, catatan ditahan dan alasannya ditampilkan.
 - Persetujuan alokasi, pembatalan, dan penyesuaian stok sengaja butuh sambungan karena bergantung pada keadaan terkini.
 
+### Foto bukti serah terima
+
+Foto disimpan sebagai `bytea` di PostgreSQL, bukan di folder atau layanan penyimpanan objek. Untuk skala satu operasi (ribuan kiriman, paling banyak 5 foto masing-masing, paling besar 1 MB), ini menjaga satu hal yang penting saat bencana: satu database, satu perintah cadangan, satu pemulihan. Kalau skalanya jauh lebih besar, pindahkan isi foto ke penyimpanan objek dan simpan hanya hash-nya di database.
+
+- Foto dikecilkan dan dikodekan ulang menjadi JPEG di perangkat. Ini menghemat data di jaringan lemah dan membuang EXIF, termasuk lokasi GPS.
+- Foto dikirim sebagai berkas mentah, bukan base64 di dalam JSON, dan lewat antrean luring yang sama dengan catatan lain. IndexedDB menyimpan Blob apa adanya.
+- Server mengenali jenis gambar dari isinya, bukan dari header. Tabelnya hanya bisa ditambah, foto yang sama dalam satu kiriman tercatat sekali, dan SHA-256 setiap foto masuk rantai audit.
+
 ### 5. Jejak audit berantai
 
 Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan diserialkan dengan advisory lock. Ini membatasi jumlah tulis per detik, dan dapat diterima untuk beban kerja logistik.

@@ -65,6 +65,7 @@ Setelah diberangkatkan:
 - Stok gudang berkurang dan barangnya tercatat **Di jalan**.
 - Petugas posko akan menghitung dan mengonfirmasi saat barang tiba.
 - Anda tidak bisa mengonfirmasi penerimaan kiriman yang Anda berangkatkan sendiri. Itu disengaja, supaya serah terima selalu disaksikan dua orang.
+- Foto bukti yang diambil posko saat menerima tampil di kartu kiriman dan berita acaranya, sehingga Anda bisa melihat keadaan barang saat tiba.
 
 Memberangkatkan bisa dilakukan tanpa sinyal. Catatannya dikirim otomatis saat sinyal kembali.
 

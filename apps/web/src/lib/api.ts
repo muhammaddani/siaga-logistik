@@ -20,15 +20,19 @@ export async function api<T>(
 ): Promise<T> {
   let response: Response;
   let payload: unknown;
+  // Foto dikirim apa adanya sebagai berkas; selain itu JSON.
+  const { body } = options;
+  const file = body instanceof Blob ? body : null;
   try {
     response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
       headers: {
-        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(body === undefined ? {} : { 'Content-Type': file ? file.type : 'application/json' }),
         ...(options.key ? { 'Idempotency-Key': options.key } : {}),
       },
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-      signal: AbortSignal.timeout(20_000),
+      ...(body === undefined ? {} : { body: file ?? JSON.stringify(body) }),
+      // Foto butuh waktu lebih lama di jaringan lemah.
+      signal: AbortSignal.timeout(file ? 90_000 : 20_000),
     });
     payload = await response.json();
   } catch {

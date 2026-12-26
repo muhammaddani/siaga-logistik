@@ -1,11 +1,12 @@
 {
   "name": "@siaga/shared",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./allocation": "./src/allocation.ts"
+    "./allocation": "./src/allocation.ts",
+    "./limits": "./src/limits.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

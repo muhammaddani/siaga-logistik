@@ -1,8 +1,16 @@
 import type { Shipment } from '@siaga/shared';
-import { useQuery } from '@tanstack/react-query';
+import { MAX_PHOTOS } from '@siaga/shared/limits';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { formatDate, formatDateTime, formatNumber, SHIPMENT_STATUS } from '../components/format.ts';
+import {
+  AddPhotos,
+  PhotoPicker,
+  PhotoThumbs,
+  sendPhotos,
+  usePhotoPicker,
+} from '../components/photos.tsx';
 import {
   Badge,
   CommandForm,
@@ -17,7 +25,7 @@ import {
   text,
   useCommand,
 } from '../components/ui.tsx';
-import { queries, useMe, useNames } from '../lib/store.ts';
+import { queries, runCommand, useMe, useNames } from '../lib/store.ts';
 
 export function ShipmentsPage() {
   const { data: shipments = [] } = useQuery(queries.shipments);
@@ -96,10 +104,12 @@ function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
         ))}
       </ul>
       {s.receiptNote && <p className="meta">Catatan: {s.receiptNote}</p>}
+      <PhotoThumbs shipment={s} />
       {s.status !== 'DIBATALKAN' && <Link to={`/pengiriman/${s.id}/surat-jalan`}>Surat jalan</Link>}
       {s.status === 'DISIAPKAN' && me.role !== 'POSKO' && <DispatchForm shipment={s} />}
       {s.status === 'DISIAPKAN' && me.locationId === null && <CancelButton shipment={s} />}
       {s.status === 'DI_JALAN' && me.role !== 'GUDANG' && <ReceiveForm shipment={s} />}
+      {s.status === 'DITERIMA' && me.role !== 'GUDANG' && <AddPhotos shipment={s} />}
     </article>
   );
 }
@@ -127,23 +137,42 @@ const DispatchForm = ({ shipment }: { shipment: Shipment }) => (
 
 function ReceiveForm({ shipment }: { shipment: Shipment }) {
   const names = useNames();
+  const me = useMe();
+  const photos = usePhotoPicker(MAX_PHOTOS - (shipment.photos ?? []).length);
+  const receive = useMutation({
+    mutationFn: async (form: FormData) => {
+      const lines = shipment.lines.map((l) => ({
+        itemId: l.itemId,
+        expiresOn: l.expiresOn,
+        received: integer(form, lineKey(l)),
+      }));
+      const note = text(form, 'note');
+      // Diperiksa di sini juga, agar foto tidak terkirim untuk penerimaan yang pasti ditolak.
+      if (lines.some((l, i) => l.received < (shipment.lines[i]?.quantity ?? 0)) && !note) {
+        throw new Error('Jelaskan selisih barang di catatan');
+      }
+      // Foto lebih dulu: bila sinyal putus, antreannya tetap berurutan dan terkirim semua.
+      const results = await sendPhotos(me.id, shipment.id, photos.blobs);
+      results.push(
+        await runCommand(me.id, {
+          path: `/shipments/${shipment.id}/receive`,
+          body: { receiverName: text(form, 'receiverName'), note, lines },
+          offlineLabel: `Penerimaan pengiriman #${shipment.id}`,
+        }),
+      );
+      return results.includes('antre') ? ('antre' as const) : ('terkirim' as const);
+    },
+    onSuccess: photos.clear,
+  });
   return (
-    <CommandForm
-      submit="Konfirmasi diterima"
-      success="Serah terima dicatat."
-      build={(form) => ({
-        path: `/shipments/${shipment.id}/receive`,
-        body: {
-          receiverName: text(form, 'receiverName'),
-          note: text(form, 'note'),
-          lines: shipment.lines.map((l) => ({
-            itemId: l.itemId,
-            expiresOn: l.expiresOn,
-            received: integer(form, lineKey(l)),
-          })),
-        },
-        offlineLabel: `Penerimaan pengiriman #${shipment.id}`,
-      })}
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        // Dikosongkan juga saat masuk antrean, agar tidak terkirim dua kali.
+        receive.mutate(new FormData(form), { onSuccess: () => form.reset() });
+      }}
     >
       <p className="legend">Hitung barang yang benar-benar sampai</p>
       <div className="grid">
@@ -171,7 +200,12 @@ function ReceiveForm({ shipment }: { shipment: Shipment }) {
       <Field label="Catatan" hint="Wajib diisi bila ada barang yang kurang atau rusak">
         <textarea name="note" rows={2} maxLength={500} />
       </Field>
-    </CommandForm>
+      <PhotoPicker photos={photos} />
+      <Outcome command={receive} success="Serah terima dicatat." />
+      <button type="submit" disabled={receive.isPending || photos.busy}>
+        {receive.isPending ? 'Mengirim…' : 'Konfirmasi diterima'}
+      </button>
+    </form>
   );
 }
 

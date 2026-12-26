@@ -45,6 +45,7 @@ flowchart LR
 | Memberangkatkan pengiriman               |       |   ✓    |      ✓      |   ✓   |
 | Membatalkan pengiriman sebelum berangkat |       |        |      ✓      |   ✓   |
 | Mengonfirmasi barang diterima            |   ✓   |        |      ✓      |   ✓   |
+| Menambah foto bukti serah terima         |   ✓   |        |      ✓      |   ✓   |
 | Mencatat pembagian ke pengungsi          |   ✓   |        |             |       |
 | Hitung fisik dan pemusnahan              |   ✓   |   ✓    |      ✓      |   ✓   |
 | Laporan dan unduhan CSV                  |  ✓¹   |   ✓¹   |      ✓      |   ✓   |
@@ -92,6 +93,7 @@ Pekerjaan lapangan berikut tetap bisa dicatat tanpa sinyal:
 - mencatat bantuan masuk ke gudang,
 - memberangkatkan pengiriman,
 - mengonfirmasi barang diterima,
+- menambah foto bukti serah terima,
 - mencatat pembagian ke pengungsi.
 
 Setelah Anda menekan tombol simpan, muncul tulisan **"Tersimpan di perangkat. Akan dikirim otomatis saat ada sinyal."** Catatan itu masuk antrean dan dikirim sendiri, berurutan, begitu sinyal kembali. Aplikasi mencoba lagi setiap 15 detik. Setiap catatan hanya dihitung sekali, walaupun pengirimannya terputus dan diulang.

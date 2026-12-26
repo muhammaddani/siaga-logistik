@@ -10,6 +10,8 @@
 // Setiap pengguna maya mengaku punya alamat sendiri lewat X-Forwarded-For. Agar itu dipercaya,
 // jalankan aplikasi dengan TRUSTED_PROXIES berisi jaringan Docker, misalnya
 // TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16. Tanpa itu, semua pengguna maya berbagi satu alamat.
+import { randomBytes } from 'node:crypto';
+
 const [base = 'http://localhost:3000', seconds = '60', poskoCount = '40', gudangCount = '10'] =
   process.argv.slice(2);
 const DURATION = Number(seconds) * 1000;
@@ -39,9 +41,14 @@ class Client {
         'x-forwarded-for': this.ip,
         origin: base,
         ...(this.cookie ? { cookie: this.cookie } : {}),
-        ...(body ? { 'content-type': 'application/json', 'idempotency-key': key } : {}),
+        ...(body
+          ? {
+              'content-type': Buffer.isBuffer(body) ? 'image/jpeg' : 'application/json',
+              'idempotency-key': key,
+            }
+          : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: Buffer.isBuffer(body) ? body : JSON.stringify(body) } : {}),
     });
     const text = await response.text();
     record(name, performance.now() - started, response.status);
@@ -143,6 +150,7 @@ console.log(
 // ---------- Beban ----------
 const end = Date.now() + DURATION;
 const tally = {
+  photos: 0,
   requests: 0,
   approvals: 0,
   approvalConflicts: 0,
@@ -185,6 +193,12 @@ const poskoLoop = ({ c, id }) =>
           received: short && i === 0 ? l.quantity - 1 : l.quantity,
         })),
       };
+      // Sepertiga penerimaan disertai foto bukti sekitar 250 KB, seperti foto HP yang dikecilkan.
+      if (Math.random() < 0.33) {
+        const photo = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(250_000)]);
+        const up = await c.call('foto bukti', `/shipments/${s.id}/photos`, photo);
+        if (up.status < 300) tally.photos++;
+      }
       // Sinyal putus: sepertiga penerimaan dikirim dua kali bersamaan dengan kunci yang sama.
       const key = crypto.randomUUID();
       const sends = Math.random() < 0.33 ? 2 : 1;

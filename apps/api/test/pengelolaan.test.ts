@@ -358,6 +358,8 @@ describe('matriks hak akses', () => {
     'POST /shipments/{id}/dispatch': [...CENTRAL, 'gudang.padang'],
     'POST /shipments/{id}/receive': [...CENTRAL, 'posko.melati'],
     'POST /shipments/{id}/cancel': CENTRAL,
+    'POST /shipments/{id}/photos': [...CENTRAL, 'posko.melati'],
+    'GET /photos/{id}': EVERYONE,
     'GET /reports/summary': CENTRAL,
     'GET /reports/pergerakan-stok.csv': EVERYONE,
     'GET /reports/pengiriman.csv': EVERYONE,

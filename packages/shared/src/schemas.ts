@@ -252,6 +252,8 @@ export const Shipment = z.object({
       received: z.number().int().nullable(),
     }),
   ),
+  /** Foto bukti serah terima; isinya diambil terpisah lewat /photos/:id. */
+  photos: z.array(z.object({ id, createdAt: z.string(), uploadedByName: z.string() })),
 });
 
 export const DispatchInput = z.object({ driverName: text(100), vehicle: text(50) });

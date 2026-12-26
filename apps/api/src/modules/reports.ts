@@ -154,11 +154,13 @@ export function reportRoutes(app: App, { pool }: Context) {
       'Kendaraan',
       'Penerima',
       'Catatan',
+      'Foto bukti',
     ],
     `SELECT s.id, s.request_id, s.status, w.name, p.name, i.name, i.unit, ${expiry('sl.expires_on')},
             sl.quantity, sl.received, sl.quantity - sl.received, ${localTime('s.created_at')},
             ${localTime('s.dispatched_at')}, ${localTime('s.received_at')},
-            s.driver_name, s.vehicle, s.receiver_name, s.receipt_note
+            s.driver_name, s.vehicle, s.receiver_name, s.receipt_note,
+            (SELECT count(*)::int FROM shipment_photos WHERE shipment_id = s.id)
      FROM shipments s JOIN shipment_lines sl ON sl.shipment_id = s.id
      JOIN locations w ON w.id = s.warehouse_id JOIN locations p ON p.id = s.posko_id
      JOIN items i ON i.id = sl.item_id

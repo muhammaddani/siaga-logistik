@@ -23,9 +23,15 @@ export async function runCommand<T extends object>(
   const user = currentUser(request);
   const key = Key.safeParse(request.headers['idempotency-key']);
   if (!key.success) throw invalid('Header Idempotency-Key wajib berisi UUID');
-  const fingerprint = createHash('sha256')
-    .update(JSON.stringify([request.method, request.url, request.body ?? null]))
-    .digest();
+  // Foto dikirim sebagai berkas mentah: hash isinya langsung, tanpa diubah menjadi JSON.
+  const fingerprint = Buffer.isBuffer(request.body)
+    ? createHash('sha256')
+        .update(JSON.stringify([request.method, request.url]))
+        .update(request.body)
+        .digest()
+    : createHash('sha256')
+        .update(JSON.stringify([request.method, request.url, request.body ?? null]))
+        .digest();
 
   return transaction(pool, async (tx) => {
     const claimed = await tx.query(

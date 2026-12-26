@@ -81,7 +81,7 @@ async function shoot(target, name) {
   // Bingkai fokus pada kolom yang baru diisi hanya mengganggu di gambar.
   const page = typeof target.page === 'function' ? target.page() : target;
   await page.evaluate(() => document.activeElement?.blur());
-  await target.screenshot({ path, animations: 'disabled' });
+  await target.screenshot({ path, animations: 'disabled', timeout: 15_000 });
   shots.push(name);
 }
 
@@ -129,6 +129,11 @@ await dispatcher(`/shipments/${travelling.id}/dispatch`, {
   vehicle: 'BA 1234 XY',
 });
 
+// Surat jalan sebelum diterima. Gambarnya juga dipakai sebagai contoh foto bukti di bawah.
+await open(central, `/pengiriman/${travelling.id}/surat-jalan`);
+await central.getByRole('heading', { name: 'Surat Jalan' }).waitFor();
+await shoot(central.locator('article.paper'), 'surat-jalan');
+
 // --- Petugas posko.
 const posko = await signIn('posko.melati', phone);
 await shoot(posko, 'posko-ringkasan');
@@ -144,6 +149,10 @@ for (const [index, line] of lines.entries()) {
 }
 await receive.getByLabel('Nama penerima').fill('Siti Rahma');
 await receive.getByLabel('Catatan').fill('2 kg beras tumpah dari karung yang sobek');
+await receive
+  .locator('input[type=file]')
+  .setInputFiles(fileURLToPath(new URL('surat-jalan.png', out)));
+await receive.getByAltText('Foto bukti 1 yang akan dikirim').waitFor();
 await shoot(receive, 'posko-terima');
 
 await open(posko, '/stok');
@@ -179,8 +188,6 @@ await receipt.locator('input[type=date]').fill(expires);
 await shoot(receipt, 'gudang-bantuan-masuk');
 
 // --- Koordinator: dokumen, laporan, data induk, audit.
-await open(central, `/pengiriman/${travelling.id}/surat-jalan`);
-await shoot(central.locator('article.paper'), 'surat-jalan');
 
 await open(central, '/laporan');
 await central.locator('table').waitFor();

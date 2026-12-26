@@ -65,7 +65,8 @@ export function useCommand() {
   const user = useMe();
   return useMutation({ mutationFn: (command: Command) => runCommand(user.id, command) });
 }
-type CommandState = ReturnType<typeof useCommand>;
+/** Cukup hasil dan galatnya, agar formulir yang mengirim beberapa perintah juga bisa memakainya. */
+type CommandState = { error: Error | null; data?: 'terkirim' | 'antre' | undefined };
 
 export function Outcome({ command, success }: { command: CommandState; success?: string }) {
   if (command.error) {

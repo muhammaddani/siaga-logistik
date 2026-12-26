@@ -82,6 +82,24 @@ export function ManifestPage() {
           <Signature party="Sopir" name={s.driverName} />
           <Signature party="Penerima" name={s.receiverName} />
         </div>
+        {(s.photos ?? []).length > 0 && (
+          <section className="evidence">
+            <h2>Lampiran: foto bukti</h2>
+            <div>
+              {(s.photos ?? []).map((p, index) => (
+                <figure key={p.id}>
+                  <img
+                    src={`/api/photos/${p.id}`}
+                    alt={`Foto bukti ${index + 1} pengiriman SJ-${String(s.id).padStart(6, '0')}`}
+                  />
+                  <figcaption>
+                    Foto {index + 1}, {p.uploadedByName}, {formatDateTime(p.createdAt)}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
       </article>
     </>
   );

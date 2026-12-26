@@ -16,7 +16,7 @@ Untuk petugas di posko pengungsian. Anda bertugas meminta bantuan, menerima kiri
 > 1. **Hitung sendiri** isinya. Jangan menyalin angka dari surat jalan.
 > 2. **Pengiriman** → isi jumlah yang benar-benar sampai dan nama penerima → **Konfirmasi diterima.**
 > 3. Ada yang kurang atau rusak? **Wajib tulis alasannya** di Catatan.
-> 4. Tanda tangani surat jalan bersama sopir.
+> 4. Tanda tangani surat jalan bersama sopir, lalu **foto barangnya dan surat jalan itu** di bagian Foto bukti.
 >
 > **Tidak ada sinyal?** Tetap catat seperti biasa. Catatan dikirim otomatis saat sinyal kembali. Jangan hapus data browser.
 
@@ -93,8 +93,23 @@ Pada contoh di atas, beras yang tiba 148 kg dari 150 kg yang dikirim, jadi alasa
 4. Barang rusak (kemasan bocor, basah, busuk) **jangan ikut dihitung** sebagai diterima.
 5. Isi **Nama penerima**, yaitu nama orang yang menandatangani surat jalan.
 6. Kalau ada yang kurang atau rusak, **tulis alasannya di Catatan**. Tanpa catatan, penerimaan ditolak.
-7. Tekan **Konfirmasi diterima**.
-8. Tanda tangani surat jalan bersama sopir. Kalau perlu salinan, tekan **Surat jalan** di kartu kiriman lalu **Cetak**. Setelah diterima, dokumen ini berubah menjadi **Berita Acara Serah Terima** lengkap dengan jumlah yang diterima.
+7. Tanda tangani surat jalan bersama sopir.
+8. Di bagian **Foto bukti**, tekan **Ambil atau pilih foto**. Foto tumpukan barang yang tiba, barang yang rusak bila ada, dan surat jalan yang sudah ditandatangani. Paling banyak 5 foto. Tekan **Hapus** di bawah foto yang salah sebelum dikirim.
+9. Tekan **Konfirmasi diterima**.
+
+Kalau perlu salinan surat jalan, tekan **Surat jalan** di kartu kiriman lalu **Cetak**. Setelah diterima, dokumen ini berubah menjadi **Berita Acara Serah Terima** lengkap dengan jumlah yang diterima dan foto buktinya sebagai lampiran.
+
+### Foto bukti
+
+Foto tidak wajib, tetapi sangat dianjurkan. Foto adalah bukti terkuat kalau nanti ada pertanyaan soal barang yang kurang atau rusak.
+
+- **Foto barang dan dokumen, bukan orang.** Hindari wajah pengungsi, terutama anak-anak. Sistem ini sengaja tidak menyimpan data pribadi pengungsi.
+- **Foto dikecilkan di HP** sebelum dikirim supaya ringan, dan **lokasi GPS di dalam foto otomatis dibuang**.
+- **Tanpa sinyal pun bisa.** Foto ikut tersimpan di antrean perangkat dan dikirim bersama catatan penerimaan saat sinyal kembali.
+- **Foto tidak bisa dihapus atau diganti** setelah terkirim, karena menjadi bukti. Periksa dulu sebelum menekan tombol kirim.
+- **Lupa memfoto?** Foto masih bisa ditambahkan setelah penerimaan dikonfirmasi: buka kartu kiriman di bagian **Selesai**, tekan **Tambah foto bukti**, pilih fotonya, lalu **Kirim foto**.
+
+Foto yang sudah tersimpan tampil sebagai gambar kecil di kartu kiriman. Tekan gambarnya untuk melihat ukuran penuh. Melihat foto perlu sinyal.
 
 Setelah dikonfirmasi:
 

@@ -562,6 +562,93 @@ dialog::backdrop {
   padding-top: 5rem;
   border-bottom: 1px solid #111;
 }
+.evidence {
+  margin-top: 2rem;
+}
+.evidence h2 {
+  font-size: 1rem;
+}
+.evidence > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+.evidence figure {
+  margin: 0;
+  break-inside: avoid;
+}
+.evidence img {
+  display: block;
+  width: 100%;
+  max-height: 16rem;
+  object-fit: contain;
+  border: 1px solid #ccc;
+}
+.evidence figcaption {
+  font-size: 0.8rem;
+}
+
+/* Foto bukti di kartu pengiriman dan saat memilih foto. */
+.photos {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photos legend {
+  padding: 0;
+}
+.thumbs img {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+/* Saat memilih: pratinjau lebih besar, tombol hapus di bawahnya agar tidak menutupi foto. */
+.photos .thumbs li {
+  display: grid;
+  gap: 0.25rem;
+}
+.photos .thumbs img {
+  width: 6rem;
+  height: 6rem;
+}
+.photos .thumbs button {
+  padding: 0.25rem;
+}
+.picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  color: var(--action);
+  font-weight: 600;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.picker:focus-within {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+.picker:has(input:disabled) {
+  opacity: 0.6;
+  cursor: progress;
+}
 @media (max-width: 36rem) {
   .paper {
     padding: 1rem;

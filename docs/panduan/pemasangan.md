@@ -51,6 +51,8 @@ Spesifikasi server minimum belum diukur. Sebagai gambaran, di sebuah laptop deng
 
 Ulangi uji ini dengan `scripts/uji-beban.mjs` di server Anda sendiri. Lihat [uji beban dan keamanan](#uji-beban-dan-keamanan).
 
+**Ruang disk untuk foto bukti.** Foto disimpan di database agar ikut tercadangkan. Satu foto biasanya 200–400 KB, paling besar 1 MB, dan paling banyak 5 per kiriman. Sebagai perkiraan, 1.000 kiriman dengan 3 foto masing-masing butuh sekitar 1 GB, di database dan di setiap berkas cadangan. Sediakan ruang untuk database ditambah beberapa cadangan.
+
 ### 1. Ambil kode dan atur `.env`
 
 ```sh

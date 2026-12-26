@@ -121,6 +121,12 @@ Koordinator bisa memberangkatkan dan mengonfirmasi penerimaan, misalnya saat pet
 
 Kiriman yang tiba kurang ditandai **selisih** dengan jumlahnya, dan catatan dari posko tampil di kartunya. Kekurangannya otomatis kembali menjadi kebutuhan permintaan. Telusuri penyebabnya dengan petugas gudang dan sopir.
 
+### Foto bukti
+
+Foto bukti dari posko tampil sebagai gambar kecil di kartu kiriman, dan sebagai lampiran di berita acara serah terima yang bisa dicetak. Kolom **Foto bukti** di CSV pengiriman menunjukkan jumlah fotonya, sehingga kiriman tanpa bukti mudah dicari.
+
+Koordinator juga bisa menambahkan foto, paling banyak 5 per kiriman. Foto tidak bisa dihapus atau diganti, dan sidik jari setiap foto (SHA-256) tercatat di **Audit**, sehingga penggantian isi foto langsung di database akan ketahuan.
+
 ## Stok
 
 Halaman **Stok** menampilkan saldo semua lokasi. Ketik nama lokasi atau barang di kotak pencarian untuk menyaring.

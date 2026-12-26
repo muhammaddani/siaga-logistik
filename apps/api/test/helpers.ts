@@ -42,6 +42,15 @@ export async function startTestApp() {
           headers: { 'idempotency-key': key },
           ...(payload ? { payload } : {}),
         }),
+      /** Kirim berkas mentah, misalnya foto bukti. */
+      upload: (url: string, file: Buffer, type: string, key: string = randomUUID()) =>
+        app.inject({
+          method: 'POST',
+          url: `/api${url}`,
+          cookies,
+          headers: { 'idempotency-key': key, 'content-type': type },
+          payload: file,
+        }),
     };
   };
 
