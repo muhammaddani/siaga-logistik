@@ -5,6 +5,7 @@ import {
   MAX_PHOTO_BYTES,
   MAX_PHOTOS,
   PHOTO_TYPES,
+  PhotoStageQuery,
   type PhotoType,
 } from '@siaga/shared';
 import { appendAudit } from '../lib/audit.ts';
@@ -43,12 +44,13 @@ export function photoRoutes(app: App, { pool }: Context) {
     {
       schema: {
         tags: ['Pengiriman'],
-        summary: 'Tambah foto bukti serah terima',
-        description: `Isi permintaan berupa berkas JPEG, PNG, atau WebP mentah, paling besar ${MAX_PHOTO_BYTES} byte. Foto tidak bisa diubah atau dihapus. Foto yang sama dikirim ulang tetap tercatat sekali.`,
+        summary: 'Tambah foto bukti saat berangkat atau saat tiba',
+        description: `Isi permintaan berupa berkas JPEG, PNG, atau WebP mentah, paling besar ${MAX_PHOTO_BYTES} byte. tahap=berangkat untuk gudang asal saat kiriman disiapkan atau di jalan; tahap=tiba (bawaan) untuk posko tujuan saat kiriman di jalan atau sudah diterima. Paling banyak ${MAX_PHOTOS} foto per tahap. Foto tidak bisa diubah atau dihapus, dan foto yang sama tercatat sekali.`,
         params: IdParams,
+        querystring: PhotoStageQuery,
         response: { 201: Created },
       },
-      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR', 'POSKO'),
+      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR', 'GUDANG', 'POSKO'),
     },
     async (request, reply) => {
       const bytes = request.body;
@@ -58,15 +60,27 @@ export function photoRoutes(app: App, { pool }: Context) {
       }
       const result = await runCommand(pool, request, async (tx, user) => {
         const { id } = request.params;
-        const shipment = await first<{ status: string; poskoId: number }>(
+        const stage = request.query.tahap === 'berangkat' ? 'BERANGKAT' : 'TIBA';
+        const shipment = await first<{ status: string; warehouseId: number; poskoId: number }>(
           tx,
-          'SELECT status, posko_id AS "poskoId" FROM shipments WHERE id = $1 FOR UPDATE',
+          `SELECT status, warehouse_id AS "warehouseId", posko_id AS "poskoId"
+           FROM shipments WHERE id = $1 FOR UPDATE`,
           [id],
         );
         if (!shipment) throw notFound('Pengiriman');
-        assertLocation(user, shipment.poskoId);
-        if (shipment.status !== 'DI_JALAN' && shipment.status !== 'DITERIMA') {
-          throw conflict('Foto bukti hanya bisa ditambahkan setelah barang berangkat');
+        if (stage === 'BERANGKAT') {
+          // Foto berangkat dari gudang asal: saat disiapkan, atau menyusul selama di jalan.
+          if (user.role === 'POSKO') throw forbidden('Foto saat berangkat diambil petugas gudang');
+          assertLocation(user, shipment.warehouseId);
+          if (shipment.status !== 'DISIAPKAN' && shipment.status !== 'DI_JALAN') {
+            throw conflict('Foto saat berangkat hanya bisa ditambahkan sebelum barang diterima');
+          }
+        } else {
+          if (user.role === 'GUDANG') throw forbidden('Foto saat tiba diambil petugas posko');
+          assertLocation(user, shipment.poskoId);
+          if (shipment.status !== 'DI_JALAN' && shipment.status !== 'DITERIMA') {
+            throw conflict('Foto bukti hanya bisa ditambahkan setelah barang berangkat');
+          }
         }
         const sha256 = createHash('sha256').update(bytes).digest();
         const same = await first<{ id: number }>(
@@ -77,17 +91,18 @@ export function photoRoutes(app: App, { pool }: Context) {
         if (same) return { id: same.id };
         const count = await first<{ count: number }>(
           tx,
-          'SELECT count(*)::int AS count FROM shipment_photos WHERE shipment_id = $1',
-          [id],
+          'SELECT count(*)::int AS count FROM shipment_photos WHERE shipment_id = $1 AND stage = $2',
+          [id, stage],
         );
         if ((count?.count ?? 0) >= MAX_PHOTOS) {
-          throw conflict(`Paling banyak ${MAX_PHOTOS} foto untuk satu pengiriman`);
+          const when = stage === 'BERANGKAT' ? 'saat berangkat' : 'saat tiba';
+          throw conflict(`Paling banyak ${MAX_PHOTOS} foto ${when} untuk satu pengiriman`);
         }
         const photoId = await insertId(
           tx,
-          `INSERT INTO shipment_photos (shipment_id, uploaded_by, content_type, sha256, bytes)
-           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-          [id, user.id, type, sha256, bytes],
+          `INSERT INTO shipment_photos (shipment_id, uploaded_by, content_type, sha256, bytes, stage)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [id, user.id, type, sha256, bytes, stage],
         );
         // Hash foto masuk rantai audit: penggantian isi foto di database akan ketahuan.
         await appendAudit(tx, {
@@ -95,7 +110,7 @@ export function photoRoutes(app: App, { pool }: Context) {
           action: 'TAMBAH_FOTO_BUKTI',
           entity: 'pengiriman',
           entityId: id,
-          detail: { photoId, sha256: sha256.toString('hex'), bytes: bytes.length, type },
+          detail: { photoId, stage, sha256: sha256.toString('hex'), bytes: bytes.length, type },
         });
         return { id: photoId };
       });

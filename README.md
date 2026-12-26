@@ -11,14 +11,14 @@ Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipa
 
 ## Masalah yang diselesaikan
 
-| Di lapangan                                          | Di sistem ini                                                                                                                     |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Bantuan menumpuk di satu posko, kosong di posko lain | Usulan alokasi memakai urgensi, sisa hari stok, dan porsi kelompok rentan. Skornya dirinci, dan keputusan tetap di koordinator    |
-| Barang yang sama dijanjikan ke dua posko             | Stok dikunci saat alokasi disetujui, dan dijaga oleh aturan di database                                                           |
-| Makanan dan obat basi di gudang                      | Stok dicatat per tanggal kedaluwarsa. Yang lebih dulu kedaluwarsa keluar lebih dulu, dan yang sudah lewat tidak bisa dikirim      |
-| Barang berkurang di jalan tanpa penjelasan           | Penerima menghitung sendiri dan memotret buktinya, juga tanpa sinyal. Selisih wajib dijelaskan dan kembali menjadi sisa kebutuhan |
-| Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                        |
-| Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                         |
+| Di lapangan                                          | Di sistem ini                                                                                                                                                             |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bantuan menumpuk di satu posko, kosong di posko lain | Usulan alokasi memakai urgensi, sisa hari stok, dan porsi kelompok rentan. Skornya dirinci, dan keputusan tetap di koordinator                                            |
+| Barang yang sama dijanjikan ke dua posko             | Stok dikunci saat alokasi disetujui, dan dijaga oleh aturan di database                                                                                                   |
+| Makanan dan obat basi di gudang                      | Stok dicatat per tanggal kedaluwarsa. Yang lebih dulu kedaluwarsa keluar lebih dulu, dan yang sudah lewat tidak bisa dikirim                                              |
+| Barang berkurang di jalan tanpa penjelasan           | Gudang memotret muatan saat berangkat, penerima menghitung sendiri dan memotret saat tiba, juga tanpa sinyal. Selisih wajib dijelaskan dan kembali menjadi sisa kebutuhan |
+| Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                                                                |
+| Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                                                                 |
 
 Ada juga daftar "perlu tindakan" untuk tiap peran, notifikasi ke HP untuk kabar yang perlu segera ditindaklanjuti, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
 

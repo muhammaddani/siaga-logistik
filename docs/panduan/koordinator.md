@@ -125,9 +125,9 @@ Kiriman yang tiba kurang ditandai **selisih** dengan jumlahnya, dan catatan dari
 
 ### Foto bukti
 
-Foto bukti dari posko tampil sebagai gambar kecil di kartu kiriman, dan sebagai lampiran di berita acara serah terima yang bisa dicetak. Kolom **Foto bukti** di CSV pengiriman menunjukkan jumlah fotonya, sehingga kiriman tanpa bukti mudah dicari.
+Foto bukti diambil dua kali: oleh gudang **saat berangkat** dan oleh posko **saat tiba**. Keduanya tampil sebagai gambar kecil di kartu kiriman, dikelompokkan per tahap, dan sebagai lampiran di berita acara serah terima yang bisa dicetak. Saat menelusuri selisih, bandingkan foto muatan saat berangkat dengan foto barang saat tiba. Kolom **Foto berangkat** dan **Foto tiba** di CSV pengiriman menunjukkan jumlahnya, sehingga kiriman tanpa bukti mudah dicari.
 
-Koordinator juga bisa menambahkan foto, paling banyak 5 per kiriman. Foto tidak bisa dihapus atau diganti, dan sidik jari setiap foto (SHA-256) tercatat di **Audit**, sehingga penggantian isi foto langsung di database akan ketahuan.
+Koordinator juga bisa menambahkan foto untuk kedua tahap, paling banyak 5 per tahap. Foto tidak bisa dihapus atau diganti, dan sidik jari setiap foto (SHA-256) tercatat di **Audit**, sehingga penggantian isi foto langsung di database akan ketahuan.
 
 ## Stok
 

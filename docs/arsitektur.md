@@ -53,6 +53,8 @@ Petugas lapangan hanya menambah kejadian, jadi tidak perlu CRDT atau penggabunga
 
 Foto disimpan sebagai `bytea` di PostgreSQL, bukan di folder atau layanan penyimpanan objek. Untuk skala satu operasi (ribuan kiriman, paling banyak 5 foto masing-masing, paling besar 1 MB), ini menjaga satu hal yang penting saat bencana: satu database, satu perintah cadangan, satu pemulihan. Kalau skalanya jauh lebih besar, pindahkan isi foto ke penyimpanan objek dan simpan hanya hash-nya di database.
 
+Setiap foto punya tahap: `BERANGKAT` (gudang asal, selama kiriman disiapkan atau di jalan) atau `TIBA` (posko tujuan, selama di jalan atau setelah diterima). Batas 5 foto berlaku per tahap. Unggahan tanpa tahap dianggap `TIBA`, sehingga catatan yang masih di antrean HP dari versi sebelumnya tetap terkirim dengan benar.
+
 - Foto dikecilkan dan dikodekan ulang menjadi JPEG di perangkat. Ini menghemat data di jaringan lemah dan membuang EXIF, termasuk lokasi GPS.
 - Foto dikirim sebagai berkas mentah, bukan base64 di dalam JSON, dan lewat antrean luring yang sama dengan catatan lain. IndexedDB menyimpan Blob apa adanya.
 - Server mengenali jenis gambar dari isinya, bukan dari header. Tabelnya hanya bisa ditambah, foto yang sama dalam satu kiriman tercatat sekali, dan SHA-256 setiap foto masuk rantai audit.

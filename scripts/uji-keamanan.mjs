@@ -654,6 +654,17 @@ check(
         view.headers.get('x-content-type-options') === 'nosniff',
       `${own.status}, ${view.headers.get('content-type')}`,
     );
+    const stageUp = await req(`/api/shipments/${ship.id}/photos?tahap=berangkat`, {
+      method: 'POST',
+      cookie: melati.cookie,
+      raw: jpeg,
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    check(
+      'Posko tidak bisa menambah foto saat berangkat atas nama gudang',
+      stageUp.status === 403,
+      `status ${stageUp.status}`,
+    );
     const peek = await req(`/api/photos/${own.data.id}`, { cookie: neighbour.cookie });
     check(
       'Posko lain tidak bisa melihat foto bukti kiriman ini',

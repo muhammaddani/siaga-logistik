@@ -112,7 +112,9 @@ describe('foto bukti serah terima', () => {
     }
     const over = await posko.upload(url, jpeg(), 'image/jpeg');
     expect(over.statusCode).toBe(409);
-    expect(over.json().message).toBe(`Paling banyak ${MAX_PHOTOS} foto untuk satu pengiriman`);
+    expect(over.json().message).toBe(
+      `Paling banyak ${MAX_PHOTOS} foto saat tiba untuk satu pengiriman`,
+    );
     expect((await shipmentOf(koordinator, shipment.id))?.photos).toHaveLength(MAX_PHOTOS);
   });
 
@@ -151,5 +153,70 @@ describe('foto bukti serah terima', () => {
     );
     const verify = await koordinator.get('/audit/verify');
     expect(verify.json()).toMatchObject({ valid: true });
+  });
+});
+
+describe('foto saat berangkat', () => {
+  it('gudang asal memotret saat menyiapkan dan menyusul selama di jalan; posko dan gudang lain tidak bisa', async () => {
+    const padangId = await idOf(t.pool, 'locations', 'Gudang Contoh Padang');
+    const line = (await koordinator.get('/allocation/plan'))
+      .json<Plan>()
+      .lines.find((l) => l.warehouseId === padangId);
+    if (!line) throw new Error('Tidak ada usulan dari Gudang Padang');
+    const { requestId, warehouseId, itemId, quantity } = line;
+    await koordinator.post('/allocation/approve', {
+      lines: [{ requestId, warehouseId, itemId, quantity }],
+    });
+    const prepared = (await gudang.get('/shipments'))
+      .json<Shipment[]>()
+      .find((s) => s.status === 'DISIAPKAN' && s.requestId === requestId);
+    if (!prepared) throw new Error('Kiriman uji tidak terbentuk');
+    const url = `/shipments/${prepared.id}/photos?tahap=berangkat`;
+
+    expect((await gudang.upload(url, jpeg(), 'image/jpeg')).statusCode).toBe(201);
+    const agam = await t.login('gudang.agam');
+    expect((await agam.upload(url, jpeg(), 'image/jpeg')).statusCode).toBe(403);
+    const asPosko = await posko.upload(url, jpeg(), 'image/jpeg');
+    expect([asPosko.statusCode, asPosko.json().message]).toEqual([
+      403,
+      'Foto saat berangkat diambil petugas gudang',
+    ]);
+
+    await gudang.post(`/shipments/${prepared.id}/dispatch`, { driverName: 'S', vehicle: 'V' });
+    expect((await gudang.upload(url, jpeg(), 'image/jpeg')).statusCode).toBe(201);
+    const photos = (await shipmentOf(koordinator, prepared.id))?.photos ?? [];
+    expect(photos.map((p) => [p.stage, p.uploadedByName])).toEqual([
+      ['BERANGKAT', 'Petugas Gudang Padang'],
+      ['BERANGKAT', 'Petugas Gudang Padang'],
+    ]);
+  });
+
+  it('batasnya dihitung per tahap, dan setelah diterima tidak bisa ditambah lagi', async () => {
+    // Kiriman uji pertama sudah diterima dengan 5 foto saat tiba.
+    const full = await shipmentOf(koordinator, shipment.id);
+    expect(full?.photos.filter((p) => p.stage === 'TIBA')).toHaveLength(MAX_PHOTOS);
+    const late = await gudang.upload(
+      `/shipments/${shipment.id}/photos?tahap=berangkat`,
+      jpeg(),
+      'image/jpeg',
+    );
+    expect([late.statusCode, late.json().message]).toEqual([
+      409,
+      'Foto saat berangkat hanya bisa ditambahkan sebelum barang diterima',
+    ]);
+    const wrong = await gudang.upload(`/shipments/${shipment.id}/photos`, jpeg(), 'image/jpeg');
+    expect([wrong.statusCode, wrong.json().message]).toEqual([
+      403,
+      'Foto saat tiba diambil petugas posko',
+    ]);
+    expect(
+      (
+        await koordinator.upload(
+          `/shipments/${shipment.id}/photos?tahap=kemarin`,
+          jpeg(),
+          'image/jpeg',
+        )
+      ).statusCode,
+    ).toBe(400);
   });
 });

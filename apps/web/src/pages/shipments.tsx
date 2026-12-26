@@ -8,12 +8,12 @@ import {
   AddPhotos,
   PhotoPicker,
   PhotoThumbs,
+  photosOf,
   sendPhotos,
   usePhotoPicker,
 } from '../components/photos.tsx';
 import {
   Badge,
-  CommandForm,
   Empty,
   Expiry,
   Field,
@@ -109,36 +109,62 @@ function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
       {s.status === 'DISIAPKAN' && me.role !== 'POSKO' && <DispatchForm shipment={s} />}
       {s.status === 'DISIAPKAN' && me.locationId === null && <CancelButton shipment={s} />}
       {s.status === 'DI_JALAN' && me.role !== 'GUDANG' && <ReceiveForm shipment={s} />}
-      {s.status === 'DITERIMA' && me.role !== 'GUDANG' && <AddPhotos shipment={s} />}
+      {s.status === 'DI_JALAN' && me.role !== 'POSKO' && (
+        <AddPhotos shipment={s} stage="BERANGKAT" />
+      )}
+      {s.status === 'DITERIMA' && me.role !== 'GUDANG' && <AddPhotos shipment={s} stage="TIBA" />}
     </article>
   );
 }
 
-const DispatchForm = ({ shipment }: { shipment: Shipment }) => (
-  <CommandForm
-    submit="Berangkatkan"
-    success="Barang keluar dari gudang."
-    build={(form) => ({
-      path: `/shipments/${shipment.id}/dispatch`,
-      body: { driverName: text(form, 'driverName'), vehicle: text(form, 'vehicle') },
-      offlineLabel: `Keberangkatan pengiriman #${shipment.id}`,
-    })}
-  >
-    <div className="grid">
-      <Field label="Nama sopir">
-        <input name="driverName" required maxLength={100} />
-      </Field>
-      <Field label="Kendaraan">
-        <input name="vehicle" required maxLength={50} placeholder="Nomor polisi" />
-      </Field>
-    </div>
-  </CommandForm>
-);
-
+function DispatchForm({ shipment }: { shipment: Shipment }) {
+  const me = useMe();
+  const photos = usePhotoPicker(MAX_PHOTOS - photosOf(shipment, 'BERANGKAT').length);
+  const dispatch = useMutation({
+    mutationFn: async (form: FormData) => {
+      // Foto lebih dulu: bila sinyal putus, antreannya tetap berurutan dan terkirim semua.
+      const results = await sendPhotos(me.id, shipment.id, photos.blobs, 'BERANGKAT');
+      results.push(
+        await runCommand(me.id, {
+          path: `/shipments/${shipment.id}/dispatch`,
+          body: { driverName: text(form, 'driverName'), vehicle: text(form, 'vehicle') },
+          offlineLabel: `Keberangkatan pengiriman #${shipment.id}`,
+        }),
+      );
+      return results.includes('antre') ? ('antre' as const) : ('terkirim' as const);
+    },
+    onSuccess: photos.clear,
+  });
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        // Dikosongkan juga saat masuk antrean, agar tidak terkirim dua kali.
+        dispatch.mutate(new FormData(form), { onSuccess: () => form.reset() });
+      }}
+    >
+      <div className="grid">
+        <Field label="Nama sopir">
+          <input name="driverName" required maxLength={100} />
+        </Field>
+        <Field label="Kendaraan">
+          <input name="vehicle" required maxLength={50} placeholder="Nomor polisi" />
+        </Field>
+      </div>
+      <PhotoPicker photos={photos} stage="BERANGKAT" />
+      <Outcome command={dispatch} success="Barang keluar dari gudang." />
+      <button type="submit" disabled={dispatch.isPending || photos.busy}>
+        {dispatch.isPending ? 'Mengirim…' : 'Berangkatkan'}
+      </button>
+    </form>
+  );
+}
 function ReceiveForm({ shipment }: { shipment: Shipment }) {
   const names = useNames();
   const me = useMe();
-  const photos = usePhotoPicker(MAX_PHOTOS - (shipment.photos ?? []).length);
+  const photos = usePhotoPicker(MAX_PHOTOS - photosOf(shipment, 'TIBA').length);
   const receive = useMutation({
     mutationFn: async (form: FormData) => {
       const lines = shipment.lines.map((l) => ({
@@ -152,7 +178,7 @@ function ReceiveForm({ shipment }: { shipment: Shipment }) {
         throw new Error('Jelaskan selisih barang di catatan');
       }
       // Foto lebih dulu: bila sinyal putus, antreannya tetap berurutan dan terkirim semua.
-      const results = await sendPhotos(me.id, shipment.id, photos.blobs);
+      const results = await sendPhotos(me.id, shipment.id, photos.blobs, 'TIBA');
       results.push(
         await runCommand(me.id, {
           path: `/shipments/${shipment.id}/receive`,
@@ -200,7 +226,7 @@ function ReceiveForm({ shipment }: { shipment: Shipment }) {
       <Field label="Catatan" hint="Wajib diisi bila ada barang yang kurang atau rusak">
         <textarea name="note" rows={2} maxLength={500} />
       </Field>
-      <PhotoPicker photos={photos} />
+      <PhotoPicker photos={photos} stage="TIBA" />
       <Outcome command={receive} success="Serah terima dicatat." />
       <button type="submit" disabled={receive.isPending || photos.busy}>
         {receive.isPending ? 'Mengirim…' : 'Konfirmasi diterima'}

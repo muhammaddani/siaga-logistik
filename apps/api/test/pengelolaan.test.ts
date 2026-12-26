@@ -358,7 +358,8 @@ describe('matriks hak akses', () => {
     'POST /shipments/{id}/dispatch': [...CENTRAL, 'gudang.padang'],
     'POST /shipments/{id}/receive': [...CENTRAL, 'posko.melati'],
     'POST /shipments/{id}/cancel': CENTRAL,
-    'POST /shipments/{id}/photos': [...CENTRAL, 'posko.melati'],
+    // Semua peran; gudang hanya tahap berangkat dan posko hanya tahap tiba (diuji di foto.test.ts).
+    'POST /shipments/{id}/photos': EVERYONE,
     'GET /photos/{id}': EVERYONE,
     'GET /push/key': EVERYONE,
     'POST /push/subscriptions': EVERYONE,

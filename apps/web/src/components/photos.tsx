@@ -1,5 +1,5 @@
 import type { Shipment } from '@siaga/shared';
-import { MAX_PHOTOS } from '@siaga/shared/limits';
+import { MAX_PHOTOS, type PhotoStage } from '@siaga/shared/limits';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { shrinkPhoto } from '../lib/photo.ts';
@@ -61,29 +61,53 @@ export function usePhotoPicker(room: number) {
 
 export type PhotoPickerState = ReturnType<typeof usePhotoPicker>;
 
+const STAGE: Record<PhotoStage, { word: string; query: string; hint: string; heading: string }> = {
+  BERANGKAT: {
+    word: 'berangkat',
+    query: 'berangkat',
+    heading: 'Saat berangkat',
+    hint: 'Foto barang yang sudah dimuat ke kendaraan dan surat jalan yang ditandatangani sopir.',
+  },
+  TIBA: {
+    word: 'tiba',
+    query: 'tiba',
+    heading: 'Saat tiba',
+    hint: 'Foto barang yang tiba dan surat jalan yang sudah ditandatangani.',
+  },
+};
+
+/** Foto yang sudah tersimpan untuk satu tahap. */
+export const photosOf = (shipment: Shipment, stage: PhotoStage) =>
+  (shipment.photos ?? []).filter((p) => (p.stage ?? 'TIBA') === stage);
+
 /** Kirim foto berurutan. Tanpa sinyal, foto masuk antrean dan dikirim bersama catatan lain. */
-export async function sendPhotos(userId: number, shipmentId: number, blobs: Blob[]) {
+export async function sendPhotos(
+  userId: number,
+  shipmentId: number,
+  blobs: Blob[],
+  stage: PhotoStage,
+) {
   const results: ('terkirim' | 'antre')[] = [];
   for (const [index, blob] of blobs.entries()) {
     results.push(
       await runCommand(userId, {
-        path: `/shipments/${shipmentId}/photos`,
+        path: `/shipments/${shipmentId}/photos?tahap=${STAGE[stage].query}`,
         body: blob,
-        offlineLabel: `Foto bukti ${index + 1} pengiriman #${shipmentId}`,
+        offlineLabel: `Foto ${STAGE[stage].word} ${index + 1} pengiriman #${shipmentId}`,
       }),
     );
   }
   return results;
 }
 
-export function PhotoPicker({ photos }: { photos: PhotoPickerState }) {
+export function PhotoPicker({ photos, stage }: { photos: PhotoPickerState; stage: PhotoStage }) {
   const left = photos.room - photos.picked.length;
   return (
     <fieldset className="photos">
       <legend className="legend">Foto bukti</legend>
       <small>
-        Foto barang yang tiba dan surat jalan yang sudah ditandatangani. Tidak wajib, paling banyak{' '}
-        {photos.room} lagi. Lokasi GPS di foto otomatis dibuang.
+        {STAGE[stage].hint} Tidak wajib, paling banyak {photos.room} lagi. Lokasi GPS di foto
+        otomatis dibuang.
       </small>
       {photos.picked.length > 0 && (
         <ul className="thumbs">
@@ -127,34 +151,43 @@ export function PhotoPicker({ photos }: { photos: PhotoPickerState }) {
   );
 }
 
-/** Gambar kecil foto bukti yang sudah tersimpan. Perlu sinyal untuk dimuat. */
+/** Gambar kecil foto bukti yang sudah tersimpan, per tahap. Perlu sinyal untuk dimuat. */
 export function PhotoThumbs({ shipment }: { shipment: Shipment }) {
-  const photos = shipment.photos ?? [];
-  if (photos.length === 0) return null;
+  const groups = (['BERANGKAT', 'TIBA'] as const)
+    .map((stage) => [stage, photosOf(shipment, stage)] as const)
+    .filter(([, photos]) => photos.length > 0);
+  if (groups.length === 0) return null;
   return (
-    <ul className="thumbs" aria-label={`Foto bukti pengiriman #${shipment.id}`}>
-      {photos.map((p, index) => (
-        <li key={p.id}>
-          <a href={`/api/photos/${p.id}`} target="_blank" rel="noopener">
-            <img
-              src={`/api/photos/${p.id}`}
-              loading="lazy"
-              alt={`Foto bukti ${index + 1} dari ${p.uploadedByName}, ${formatDateTime(p.createdAt)}`}
-            />
-          </a>
-        </li>
+    <div className="evidence-groups">
+      {groups.map(([stage, photos]) => (
+        <section key={stage} aria-label={`Foto ${STAGE[stage].word} pengiriman #${shipment.id}`}>
+          <small>{STAGE[stage].heading}</small>
+          <ul className="thumbs">
+            {photos.map((p, index) => (
+              <li key={p.id}>
+                <a href={`/api/photos/${p.id}`} target="_blank" rel="noopener">
+                  <img
+                    src={`/api/photos/${p.id}`}
+                    loading="lazy"
+                    alt={`Foto ${STAGE[stage].word} ${index + 1} dari ${p.uploadedByName}, ${formatDateTime(p.createdAt)}`}
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
-/** Tambah foto ke pengiriman yang sudah diterima, misalnya surat jalan yang baru ditandatangani. */
-export function AddPhotos({ shipment }: { shipment: Shipment }) {
+/** Tambah foto yang terlewat: saat berangkat selama di jalan, atau saat tiba setelah diterima. */
+export function AddPhotos({ shipment, stage }: { shipment: Shipment; stage: PhotoStage }) {
   const me = useMe();
-  const photos = usePhotoPicker(MAX_PHOTOS - (shipment.photos ?? []).length);
+  const photos = usePhotoPicker(MAX_PHOTOS - photosOf(shipment, stage).length);
   const send = useMutation({
     mutationFn: async () => {
-      const results = await sendPhotos(me.id, shipment.id, photos.blobs);
+      const results = await sendPhotos(me.id, shipment.id, photos.blobs, stage);
       return results.includes('antre') ? ('antre' as const) : ('terkirim' as const);
     },
     onSuccess: photos.clear,
@@ -162,7 +195,7 @@ export function AddPhotos({ shipment }: { shipment: Shipment }) {
   if (photos.room <= 0) return null;
   return (
     <details>
-      <summary>Tambah foto bukti</summary>
+      <summary>Tambah foto saat {STAGE[stage].word}</summary>
       <form
         className="stack"
         onSubmit={(event) => {
@@ -170,7 +203,7 @@ export function AddPhotos({ shipment }: { shipment: Shipment }) {
           send.mutate();
         }}
       >
-        <PhotoPicker photos={photos} />
+        <PhotoPicker photos={photos} stage={stage} />
         <Outcome command={send} success="Foto bukti tersimpan." />
         <button type="submit" disabled={photos.blobs.length === 0 || photos.busy || send.isPending}>
           {send.isPending ? 'Mengirim…' : 'Kirim foto'}

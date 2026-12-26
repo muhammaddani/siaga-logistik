@@ -15,7 +15,7 @@ Untuk petugas di gudang bantuan. Anda bertugas mencatat bantuan yang masuk, meny
 > 1. Buka **Pengiriman**. Kiriman berstatus **Disiapkan** menunggu Anda.
 > 2. Ambil barang **sesuai tanggal kedaluwarsa** yang tertera di kartu kiriman.
 > 3. Cetak **Surat jalan** (dua lembar: untuk sopir dan arsip gudang).
-> 4. Saat truk berangkat: isi **Nama sopir** dan **Kendaraan** → **Berangkatkan**.
+> 4. Saat truk berangkat: isi **Nama sopir** dan **Kendaraan**, **foto muatan dan surat jalan** → **Berangkatkan**.
 >
 > **Setiap malam**
 >
@@ -58,7 +58,9 @@ Kiriman dibuat otomatis saat koordinator menyetujui alokasi. Barangnya sudah **d
 1. Buka **Pengiriman**. Kiriman yang menunggu berstatus **Disiapkan**.
 2. Kartu kiriman menunjukkan posko tujuan dan daftar barang. Untuk barang yang punya tanggal kedaluwarsa, tanggalnya ditulis setelah **s.d.** Ambil barang **dengan tanggal itu**, karena sistem sudah memilih stok yang lebih dulu kedaluwarsa.
 3. Tekan **Surat jalan**, lalu **Cetak**. Surat jalan memuat nomor (**SJ-** diikuti nomor kiriman), asal, tujuan, daftar barang, dan kolom tanda tangan petugas gudang, sopir, dan penerima.
-4. Saat truk siap berangkat, isi **Nama sopir** dan **Kendaraan** (nomor polisi), lalu tekan **Berangkatkan**.
+4. Saat truk siap berangkat, isi **Nama sopir** dan **Kendaraan** (nomor polisi).
+5. Di bagian **Foto bukti**, tekan **Ambil atau pilih foto**. Foto barang yang sudah dimuat ke kendaraan dan surat jalan yang ditandatangani sopir. Paling banyak 5 foto. Tekan **Hapus** di bawah foto yang salah.
+6. Tekan **Berangkatkan**.
 
 ![Surat jalan SJ-000002 berisi asal, tujuan, waktu berangkat, kendaraan, daftar barang dengan tanggal kedaluwarsa, dan kolom tanda tangan](gambar/surat-jalan.png)
 
@@ -67,9 +69,11 @@ Setelah diberangkatkan:
 - Stok gudang berkurang dan barangnya tercatat **Di jalan**.
 - Petugas posko akan menghitung dan mengonfirmasi saat barang tiba.
 - Anda tidak bisa mengonfirmasi penerimaan kiriman yang Anda berangkatkan sendiri. Itu disengaja, supaya serah terima selalu disaksikan dua orang.
-- Foto bukti yang diambil posko saat menerima tampil di kartu kiriman dan berita acaranya, sehingga Anda bisa melihat keadaan barang saat tiba.
+- Foto Anda saat berangkat dan foto posko saat tiba tampil di kartu kiriman dan berita acaranya. Kalau ada selisih, keduanya bisa dibandingkan untuk melihat apakah barang sudah kurang sejak dimuat atau berkurang di jalan.
+- Lupa memfoto? Selama kiriman masih di jalan, tekan **Tambah foto saat berangkat** di kartunya. Setelah barang diterima, foto saat berangkat tidak bisa ditambahkan lagi.
+- Foto tidak bisa dihapus atau diganti setelah terkirim. Foto barang dan dokumen, bukan wajah orang.
 
-Memberangkatkan bisa dilakukan tanpa sinyal. Catatannya dikirim otomatis saat sinyal kembali.
+Memberangkatkan, termasuk fotonya, bisa dilakukan tanpa sinyal. Catatannya dikirim otomatis dan berurutan saat sinyal kembali.
 
 ### Kiriman yang tidak bisa diberangkatkan
 

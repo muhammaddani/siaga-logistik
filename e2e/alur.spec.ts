@@ -78,8 +78,14 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     shipmentId = (await card.getAttribute('data-shipment')) ?? '';
     await card.getByLabel('Nama sopir').fill('Sopir Uji');
     await card.getByLabel('Kendaraan').fill('BA 0000 XX');
+    await card
+      .locator('input[type=file]')
+      .setInputFiles(photo('dimuat-ke-truk.png', [60, 90, 160]));
+    await expect(card.getByAltText('Foto bukti 1 yang akan dikirim')).toBeVisible();
     await card.getByRole('button', { name: 'Berangkatkan' }).click();
-    await expect(gudang.locator(`[data-shipment="${shipmentId}"]`)).toContainText('Di jalan');
+    const sent = gudang.locator(`[data-shipment="${shipmentId}"]`);
+    await expect(sent).toContainText('Di jalan');
+    await expect(sent.getByAltText(/^Foto berangkat 1 dari Petugas Gudang Padang/)).toBeVisible();
   });
 
   await test.step('posko menerima dengan selisih dan wajib menjelaskannya', async () => {
@@ -98,14 +104,18 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     await card.getByRole('button', { name: 'Konfirmasi diterima' }).click();
     await expect(card).toContainText('selisih 1');
     // Penolakan pertama tidak mengirim foto: hanya ada satu foto tersimpan.
-    await expect(card.getByAltText(/^Foto bukti \d dari/)).toHaveCount(1);
+    await expect(card.getByAltText(/^Foto tiba \d dari/)).toHaveCount(1);
+    // Foto gudang saat berangkat juga terlihat oleh posko.
+    await expect(card.getByAltText(/^Foto berangkat \d dari/)).toHaveCount(1);
 
     await card.getByRole('link', { name: 'Surat jalan' }).click();
     await expect(posko.getByRole('heading', { name: 'Berita Acara Serah Terima' })).toBeVisible();
     await expect(posko.getByText('Penerima Uji')).toBeVisible();
     await expect(posko.getByRole('heading', { name: 'Lampiran: foto bukti' })).toBeVisible();
+    await expect(posko.getByRole('heading', { name: 'Saat berangkat dari gudang' })).toBeVisible();
+    await expect(posko.getByRole('heading', { name: 'Saat tiba di posko' })).toBeVisible();
     await expect
-      .poll(() => posko.getByAltText(/^Foto bukti 1 pengiriman/).evaluate(loaded))
+      .poll(() => posko.getByAltText(/^Foto tiba 1 pengiriman/).evaluate(loaded))
       .toBe(true);
   });
 
@@ -113,14 +123,14 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     await open(posko, 'Pengiriman');
     const card = posko.locator(`[data-shipment="${shipmentId}"]`);
     await posko.context().setOffline(true);
-    await card.getByText('Tambah foto bukti').click();
+    await card.getByText('Tambah foto saat tiba').click();
     await card
       .locator('input[type=file]')
       .setInputFiles(photo('surat-jalan-bertanda-tangan.png', [240, 240, 230]));
     await card.getByRole('button', { name: 'Kirim foto' }).click();
     await expect(card.getByText('Tersimpan di perangkat')).toBeVisible();
     await posko.context().setOffline(false);
-    await expect(card.getByAltText(/^Foto bukti \d dari/)).toHaveCount(2, { timeout: 30_000 });
+    await expect(card.getByAltText(/^Foto tiba \d dari/)).toHaveCount(2, { timeout: 30_000 });
   });
 
   await test.step('jejak audit utuh', async () => {

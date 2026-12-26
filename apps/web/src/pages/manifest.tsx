@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { formatDate, formatDateTime, formatNumber } from '../components/format.ts';
+import { photosOf } from '../components/photos.tsx';
 import { Empty } from '../components/ui.tsx';
 import { queries, useNames } from '../lib/store.ts';
 
@@ -85,19 +86,33 @@ export function ManifestPage() {
         {(s.photos ?? []).length > 0 && (
           <section className="evidence">
             <h2>Lampiran: foto bukti</h2>
-            <div>
-              {(s.photos ?? []).map((p, index) => (
-                <figure key={p.id}>
-                  <img
-                    src={`/api/photos/${p.id}`}
-                    alt={`Foto bukti ${index + 1} pengiriman SJ-${String(s.id).padStart(6, '0')}`}
-                  />
-                  <figcaption>
-                    Foto {index + 1}, {p.uploadedByName}, {formatDateTime(p.createdAt)}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+            {(
+              [
+                ['BERANGKAT', 'Saat berangkat dari gudang', 'berangkat'],
+                ['TIBA', 'Saat tiba di posko', 'tiba'],
+              ] as const
+            ).map(([stage, heading, word]) => {
+              const photos = photosOf(s, stage);
+              if (photos.length === 0) return null;
+              return (
+                <div key={stage}>
+                  <h3>{heading}</h3>
+                  <div>
+                    {photos.map((p, index) => (
+                      <figure key={p.id}>
+                        <img
+                          src={`/api/photos/${p.id}`}
+                          alt={`Foto ${word} ${index + 1} pengiriman SJ-${String(s.id).padStart(6, '0')}`}
+                        />
+                        <figcaption>
+                          Foto {word} {index + 1}, {p.uploadedByName}, {formatDateTime(p.createdAt)}
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </section>
         )}
       </article>

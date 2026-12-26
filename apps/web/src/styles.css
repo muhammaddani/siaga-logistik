@@ -568,7 +568,11 @@ dialog::backdrop {
 .evidence h2 {
   font-size: 1rem;
 }
-.evidence > div {
+.evidence h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.9rem;
+}
+.evidence > div > div {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: 1rem;
@@ -589,6 +593,15 @@ dialog::backdrop {
 }
 
 /* Foto bukti di kartu pengiriman dan saat memilih foto. */
+.evidence-groups {
+  display: grid;
+  gap: 0.5rem;
+}
+.evidence-groups small {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--ink-2);
+}
 .photos {
   display: grid;
   gap: 0.5rem;

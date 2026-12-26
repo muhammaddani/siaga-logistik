@@ -109,7 +109,7 @@ export async function buildApp(config: Config, pool: Pool) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Siaga Logistik API', version: '0.4.0' },
+      info: { title: 'Siaga Logistik API', version: '0.5.0' },
     },
     transform: jsonSchemaTransform,
   });

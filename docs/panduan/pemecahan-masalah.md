@@ -94,14 +94,17 @@ Penyebab yang sering terjadi:
 
 ### Foto bukti
 
-| Pesan                                                       | Artinya dan yang dilakukan                                                                                                         |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Foto ini tidak bisa dibaca. Coba ambil ulang dengan kamera. | Jenis berkasnya tidak dikenali browser, misalnya foto HEIC dari galeri. Ambil foto langsung lewat tombol **Ambil atau pilih foto** |
-| Foto terlalu besar meski sudah dikecilkan. Coba foto lain.  | Jarang terjadi. Ambil ulang dengan resolusi kamera lebih rendah                                                                    |
-| Paling banyak 5 foto untuk satu pengiriman                  | Kiriman ini sudah punya 5 foto. Foto tidak bisa dihapus, jadi pilih foto yang paling penting                                       |
-| Foto bukti hanya bisa ditambahkan setelah barang berangkat  | Kiriman masih **Disiapkan**. Foto ditambahkan saat menerima                                                                        |
-| Berkas harus berupa foto JPEG, PNG, atau WebP               | Yang dikirim bukan foto                                                                                                            |
-| Gambar kecil foto tidak muncul                              | Melihat foto perlu sinyal. Foto yang masih di antrean baru tampil setelah terkirim                                                 |
+| Pesan                                                                      | Artinya dan yang dilakukan                                                                                                         |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Foto ini tidak bisa dibaca. Coba ambil ulang dengan kamera.                | Jenis berkasnya tidak dikenali browser, misalnya foto HEIC dari galeri. Ambil foto langsung lewat tombol **Ambil atau pilih foto** |
+| Foto terlalu besar meski sudah dikecilkan. Coba foto lain.                 | Jarang terjadi. Ambil ulang dengan resolusi kamera lebih rendah                                                                    |
+| Paling banyak 5 foto saat berangkat (atau saat tiba) untuk satu pengiriman | Tahap itu sudah punya 5 foto. Foto tidak bisa dihapus, jadi pilih foto yang paling penting                                         |
+| Foto bukti hanya bisa ditambahkan setelah barang berangkat                 | Kiriman masih **Disiapkan**. Posko menambahkan foto saat menerima                                                                  |
+| Foto saat berangkat hanya bisa ditambahkan sebelum barang diterima         | Kiriman sudah diterima posko. Foto saat berangkat harus diambil sebelum itu                                                        |
+| Foto saat berangkat diambil petugas gudang                                 | Petugas posko hanya menambahkan foto saat tiba                                                                                     |
+| Foto saat tiba diambil petugas posko                                       | Petugas gudang hanya menambahkan foto saat berangkat                                                                               |
+| Berkas harus berupa foto JPEG, PNG, atau WebP                              | Yang dikirim bukan foto                                                                                                            |
+| Gambar kecil foto tidak muncul                                             | Melihat foto perlu sinyal. Foto yang masih di antrean baru tampil setelah terkirim                                                 |
 
 ### Kiriman tidak sampai sama sekali
 

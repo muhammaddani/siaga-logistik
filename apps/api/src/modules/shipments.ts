@@ -85,8 +85,8 @@ export function shipmentRoutes(app: App, { pool }: Context) {
                           'expiresOn', ${expiry('expires_on')}, 'quantity', quantity,
                                                    'received', received) ORDER BY item_id, expires_on)
                  FROM shipment_lines WHERE shipment_id = s.id) AS lines,
-                (SELECT coalesce(json_agg(json_build_object('id', p.id, 'createdAt', p.created_at,
-                          'uploadedByName', u.name) ORDER BY p.id), '[]')
+                (SELECT coalesce(json_agg(json_build_object('id', p.id, 'stage', p.stage, 'createdAt', p.created_at,
+                          'uploadedByName', u.name) ORDER BY p.stage, p.id), '[]')
                  FROM shipment_photos p JOIN users u ON u.id = p.uploaded_by
                  WHERE p.shipment_id = s.id) AS photos
          FROM visible s ORDER BY s.id DESC`,

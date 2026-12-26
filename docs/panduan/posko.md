@@ -111,7 +111,7 @@ Foto tidak wajib, tetapi sangat dianjurkan. Foto adalah bukti terkuat kalau nant
 - **Foto tidak bisa dihapus atau diganti** setelah terkirim, karena menjadi bukti. Periksa dulu sebelum menekan tombol kirim.
 - **Lupa memfoto?** Foto masih bisa ditambahkan setelah penerimaan dikonfirmasi: buka kartu kiriman di bagian **Selesai**, tekan **Tambah foto bukti**, pilih fotonya, lalu **Kirim foto**.
 
-Foto yang sudah tersimpan tampil sebagai gambar kecil di kartu kiriman. Tekan gambarnya untuk melihat ukuran penuh. Melihat foto perlu sinyal.
+Foto yang sudah tersimpan tampil sebagai gambar kecil di kartu kiriman, terpisah antara foto gudang **saat berangkat** dan foto Anda **saat tiba**. Bandingkan keduanya kalau barang yang tiba tidak sesuai. Tekan gambarnya untuk melihat ukuran penuh. Melihat foto perlu sinyal.
 
 Setelah dikonfirmasi:
 

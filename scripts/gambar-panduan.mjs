@@ -176,6 +176,10 @@ await open(warehouse, '/pengiriman');
 const dispatch = warehouse.locator(`[data-shipment="${waiting.id}"]`);
 await dispatch.getByLabel('Nama sopir').fill('Andi Pratama');
 await dispatch.getByLabel('Kendaraan').fill('BA 5678 ZZ');
+await dispatch
+  .locator('input[type=file]')
+  .setInputFiles(fileURLToPath(new URL('surat-jalan.png', out)));
+await dispatch.getByAltText('Foto bukti 1 yang akan dikirim').waitFor();
 await shoot(dispatch, 'gudang-berangkatkan');
 
 await open(warehouse, '/stok');

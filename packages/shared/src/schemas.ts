@@ -253,7 +253,14 @@ export const Shipment = z.object({
     }),
   ),
   /** Foto bukti serah terima; isinya diambil terpisah lewat /photos/:id. */
-  photos: z.array(z.object({ id, createdAt: z.string(), uploadedByName: z.string() })),
+  photos: z.array(
+    z.object({
+      id,
+      stage: z.enum(['BERANGKAT', 'TIBA']),
+      createdAt: z.string(),
+      uploadedByName: z.string(),
+    }),
+  ),
 });
 
 export const DispatchInput = z.object({ driverName: text(100), vehicle: text(50) });
@@ -329,6 +336,10 @@ export const PushSubscriptionInput = z.object({
 export type PushSubscriptionInput = z.infer<typeof PushSubscriptionInput>;
 export const PushEndpointInput = z.object({ endpoint: z.url().max(1000) });
 export const PushKey = z.object({ publicKey: z.string() });
+/** Tahap foto bukti di alamat unggah. Tanpa tahap berarti foto saat tiba, seperti versi lama. */
+export const PhotoStageQuery = z.object({
+  tahap: z.enum(['berangkat', 'tiba']).default('tiba'),
+});
 export const PushTestResult = z.object({ devices: z.number().int() });
 export type PushTestResult = z.infer<typeof PushTestResult>;
 
