@@ -1,0 +1,100 @@
+import { ChangePasswordInput, LoginInput, Ok, User } from '@siaga/shared';
+import { appendAudit } from '../lib/audit.ts';
+import {
+  allow,
+  createSession,
+  currentUser,
+  deleteSession,
+  hashPassword,
+  SESSION_COOKIE,
+  SESSION_DAYS,
+  verifyPassword,
+} from '../lib/auth.ts';
+import { first, transaction } from '../lib/db.ts';
+import { AppError, invalid } from '../lib/errors.ts';
+import type { App, Context } from './types.ts';
+
+export function authRoutes(app: App, { pool, config }: Context) {
+  const cookie = {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.cookieSecure,
+  } as const;
+
+  app.post(
+    '/auth/login',
+    {
+      schema: { tags: ['Akun'], body: LoginInput, response: { 200: Ok } },
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const { username, password } = request.body;
+      const account = await first<{ id: number; hash: string }>(
+        pool,
+        'SELECT id, password_hash AS hash FROM users WHERE username = lower($1) AND active',
+        [username],
+      );
+      if (!(await verifyPassword(password, account?.hash)) || !account) {
+        throw new AppError(401, 'LOGIN_GAGAL', 'Nama pengguna atau kata sandi salah');
+      }
+      const token = await createSession(pool, account.id);
+      reply.setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
+      return { ok: true as const };
+    },
+  );
+
+  app.post(
+    '/auth/logout',
+    { schema: { tags: ['Akun'], response: { 200: Ok } } },
+    async (request, reply) => {
+      const token = request.cookies[SESSION_COOKIE];
+      if (token) await deleteSession(pool, token);
+      reply.clearCookie(SESSION_COOKIE, cookie);
+      return { ok: true as const };
+    },
+  );
+
+  app.get(
+    '/auth/me',
+    { schema: { tags: ['Akun'], response: { 200: User } }, preHandler: allow(pool) },
+    async (request) => currentUser(request),
+  );
+
+  app.post(
+    '/auth/password',
+    {
+      schema: { tags: ['Akun'], body: ChangePasswordInput, response: { 200: Ok } },
+      preHandler: allow(pool),
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (request, reply) => {
+      const user = currentUser(request);
+      const account = await first<{ hash: string }>(
+        pool,
+        'SELECT password_hash AS hash FROM users WHERE id = $1',
+        [user.id],
+      );
+      if (!(await verifyPassword(request.body.currentPassword, account?.hash))) {
+        throw invalid('Kata sandi saat ini salah');
+      }
+      const hash = await hashPassword(request.body.newPassword);
+      // Semua sesi lama dicabut; perangkat ini langsung mendapat sesi baru.
+      const token = await transaction(pool, async (tx) => {
+        await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
+        await tx.query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
+        const fresh = await createSession(tx, user.id);
+        await appendAudit(tx, {
+          actorId: user.id,
+          action: 'GANTI_KATA_SANDI',
+          entity: 'pengguna',
+          entityId: user.id,
+          detail: {},
+        });
+        return fresh;
+      });
+      reply.setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 86_400 });
+      return { ok: true as const };
+    },
+  );
+}

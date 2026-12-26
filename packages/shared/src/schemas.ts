@@ -1,0 +1,258 @@
+import { z } from 'zod';
+import { URGENCIES } from './allocation.ts';
+
+/** Kontrak API. Dipakai server untuk validasi dan web untuk tipe data. */
+
+export const ROLES = ['ADMIN', 'KOORDINATOR', 'GUDANG', 'POSKO'] as const;
+export const LOCATION_TYPES = ['GUDANG', 'POSKO'] as const;
+export const REQUEST_STATUSES = ['TERBUKA', 'TERPENUHI', 'DIBATALKAN'] as const;
+export const SHIPMENT_STATUSES = ['DISIAPKAN', 'DI_JALAN', 'DITERIMA', 'DIBATALKAN'] as const;
+export const MOVEMENT_KINDS = [
+  'PENERIMAAN',
+  'PENGIRIMAN',
+  'SERAH_TERIMA',
+  'DISTRIBUSI',
+  'PENYESUAIAN',
+] as const;
+
+const MAX_QUANTITY = 10_000_000;
+const id = z.number().int().positive();
+const quantity = z.number().int().positive().max(MAX_QUANTITY);
+const text = (max: number) => z.string().trim().min(1).max(max);
+const note = z.string().trim().max(500).default('');
+
+const uniqueItems = (lines: { itemId: number }[]) =>
+  new Set(lines.map((line) => line.itemId)).size === lines.length;
+const UNIQUE_ITEMS = { message: 'Barang yang sama tidak boleh ditulis dua kali' };
+
+const itemLines = z
+  .array(z.object({ itemId: id, quantity }))
+  .min(1)
+  .max(50)
+  .refine(uniqueItems, UNIQUE_ITEMS);
+
+export const IdParams = z.object({ id: z.coerce.number().int().positive() });
+
+export const LoginInput = z.object({ username: text(50), password: z.string().min(1).max(200) });
+
+export const User = z.object({
+  id,
+  username: z.string(),
+  name: z.string(),
+  role: z.enum(ROLES),
+  locationId: id.nullable(),
+  locationName: z.string().nullable(),
+});
+
+export const CreateUserInput = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9._-]{3,50}$/, 'Gunakan 3–50 huruf kecil, angka, titik, atau strip'),
+    name: text(100),
+    password: z.string().min(10, 'Minimal 10 karakter').max(200),
+    role: z.enum(ROLES),
+    locationId: id.nullable(),
+  })
+  .refine((u) => (u.role === 'GUDANG' || u.role === 'POSKO') === (u.locationId !== null), {
+    message: 'Petugas gudang dan posko wajib punya lokasi; peran lain tidak',
+    path: ['locationId'],
+  });
+
+export const UserAccount = User.extend({ active: z.boolean() });
+export const SetActiveInput = z.object({ active: z.boolean() });
+export const ChangePasswordInput = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(10, 'Minimal 10 karakter').max(200),
+});
+
+const locationFields = {
+  type: z.enum(LOCATION_TYPES),
+  name: text(100),
+  address: text(200),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  population: z.number().int().min(0).max(1_000_000),
+  vulnerable: z.number().int().min(0).max(1_000_000),
+};
+export const CreateLocationInput = z
+  .object(locationFields)
+  .refine((l) => l.vulnerable <= l.population, {
+    message: 'Kelompok rentan tidak boleh melebihi jumlah pengungsi',
+    path: ['vulnerable'],
+  });
+export const Location = z.object({ id, ...locationFields });
+
+export const UpdatePopulationInput = z
+  .object({ population: locationFields.population, vulnerable: locationFields.vulnerable })
+  .refine((l) => l.vulnerable <= l.population, {
+    message: 'Kelompok rentan tidak boleh melebihi jumlah pengungsi',
+    path: ['vulnerable'],
+  });
+
+const itemFields = {
+  sku: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9-]{2,30}$/),
+  name: text(100),
+  unit: text(20),
+  perPersonPerDay: z.number().positive().max(1000).nullable(),
+};
+export const CreateItemInput = z.object(itemFields);
+export const Item = z.object({ id, ...itemFields });
+
+export const ReceiveStockInput = z.object({
+  locationId: id,
+  source: text(150),
+  note,
+  lines: itemLines,
+});
+export const DistributeInput = z.object({ locationId: id, note, lines: itemLines });
+export const AdjustStockInput = z.object({
+  locationId: id,
+  itemId: id,
+  /** Hasil hitung fisik, bukan selisih. */
+  countedQuantity: z.number().int().min(0).max(MAX_QUANTITY),
+  reason: text(300),
+});
+
+export const StockRow = z.object({
+  locationId: id,
+  itemId: id,
+  onHand: z.number().int(),
+  reserved: z.number().int(),
+  inbound: z.number().int(),
+  coverageDays: z.number().nullable(),
+});
+
+export const Movement = z.object({
+  id,
+  locationId: id,
+  itemId: id,
+  kind: z.enum(MOVEMENT_KINDS),
+  quantity: z.number().int(),
+  note: z.string(),
+  shipmentId: id.nullable(),
+  actorName: z.string(),
+  createdAt: z.string(),
+});
+
+export const CreateRequestInput = z.object({
+  poskoId: id,
+  urgency: z.enum(URGENCIES),
+  note,
+  lines: itemLines,
+});
+export const AidRequest = z.object({
+  id,
+  poskoId: id,
+  urgency: z.enum(URGENCIES),
+  status: z.enum(REQUEST_STATUSES),
+  note: z.string(),
+  createdByName: z.string(),
+  createdAt: z.string(),
+  lines: z.array(
+    z.object({
+      itemId: id,
+      requested: z.number().int(),
+      inProgress: z.number().int(),
+      received: z.number().int(),
+    }),
+  ),
+});
+
+export const PlanLineSchema = z.object({
+  requestId: id,
+  poskoId: id,
+  warehouseId: id,
+  itemId: id,
+  quantity,
+  distanceKm: z.number(),
+  score: z.object({
+    total: z.number(),
+    urgency: z.number(),
+    shortage: z.number(),
+    vulnerable: z.number(),
+  }),
+});
+export const Plan = z.object({
+  lines: z.array(PlanLineSchema),
+  unmet: z.array(z.object({ itemId: id, quantity })),
+});
+
+const allocationKey = (l: { requestId: number; warehouseId: number; itemId: number }) =>
+  `${l.requestId}:${l.warehouseId}:${l.itemId}`;
+export const ApprovePlanInput = z.object({
+  lines: z
+    .array(z.object({ requestId: id, warehouseId: id, itemId: id, quantity }))
+    .min(1)
+    .max(500)
+    .refine((lines) => new Set(lines.map(allocationKey)).size === lines.length, UNIQUE_ITEMS),
+});
+
+export const Shipment = z.object({
+  id,
+  requestId: id,
+  warehouseId: id,
+  poskoId: id,
+  status: z.enum(SHIPMENT_STATUSES),
+  driverName: z.string().nullable(),
+  vehicle: z.string().nullable(),
+  receiverName: z.string().nullable(),
+  receiptNote: z.string().nullable(),
+  createdAt: z.string(),
+  dispatchedAt: z.string().nullable(),
+  receivedAt: z.string().nullable(),
+  lines: z.array(
+    z.object({ itemId: id, quantity: z.number().int(), received: z.number().int().nullable() }),
+  ),
+});
+
+export const DispatchInput = z.object({ driverName: text(100), vehicle: text(50) });
+export const ReceiveShipmentInput = z.object({
+  receiverName: text(100),
+  note,
+  lines: z
+    .array(z.object({ itemId: id, received: z.number().int().min(0).max(MAX_QUANTITY) }))
+    .min(1)
+    .max(50)
+    .refine(uniqueItems, UNIQUE_ITEMS),
+});
+
+export const AuditEntry = z.object({
+  id,
+  actorName: z.string(),
+  action: z.string(),
+  entity: z.string(),
+  entityId: z.string(),
+  detail: z.unknown(),
+  createdAt: z.string(),
+  hash: z.string(),
+});
+export const AuditVerification = z.object({
+  valid: z.boolean(),
+  checked: z.number().int(),
+  brokenAt: id.nullable(),
+  headHash: z.string().nullable(),
+});
+
+export const Created = z.object({ id });
+export const Ok = z.object({ ok: z.literal(true) });
+export const ApiError = z.object({ code: z.string(), message: z.string() });
+
+export type Role = (typeof ROLES)[number];
+export type User = z.infer<typeof User>;
+export type UserAccount = z.infer<typeof UserAccount>;
+export type Location = z.infer<typeof Location>;
+export type Item = z.infer<typeof Item>;
+export type StockRow = z.infer<typeof StockRow>;
+export type Movement = z.infer<typeof Movement>;
+export type AidRequest = z.infer<typeof AidRequest>;
+export type Plan = z.infer<typeof Plan>;
+export type Shipment = z.infer<typeof Shipment>;
+export type AuditEntry = z.infer<typeof AuditEntry>;
+export type AuditVerification = z.infer<typeof AuditVerification>;

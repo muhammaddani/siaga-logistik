@@ -1,0 +1,101 @@
+import { createHash } from 'node:crypto';
+import type { AuditVerification } from '@siaga/shared';
+import { first, type Queryable, rows, type Tx } from './db.ts';
+
+const GENESIS = '0'.repeat(64);
+
+export interface AuditEvent {
+  actorId: number;
+  action: string;
+  entity: string;
+  entityId: number | string;
+  detail: unknown;
+}
+
+interface HashedFields {
+  prevHash: string;
+  actorId: number;
+  action: string;
+  entity: string;
+  entityId: string;
+  detail: string;
+  createdAt: string;
+}
+
+const hashOf = (f: HashedFields) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify([
+        f.prevHash,
+        f.actorId,
+        f.action,
+        f.entity,
+        f.entityId,
+        f.detail,
+        f.createdAt,
+      ]),
+    )
+    .digest('hex');
+
+/**
+ * Tambahkan satu catatan ke rantai audit. Panggil PALING AKHIR dalam transaksi: kuncinya global
+ * dan ditahan sampai commit, jadi mengunci baris lain sesudahnya bisa menyebabkan deadlock.
+ */
+export async function appendAudit(tx: Tx, event: AuditEvent): Promise<void> {
+  await tx.query('SELECT pg_advisory_xact_lock(727002)');
+  const last = await first<{ hash: string }>(
+    tx,
+    'SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1',
+  );
+  const fields: HashedFields = {
+    prevHash: last?.hash ?? GENESIS,
+    actorId: event.actorId,
+    action: event.action,
+    entity: event.entity,
+    entityId: String(event.entityId),
+    detail: JSON.stringify(event.detail),
+    createdAt: new Date().toISOString(),
+  };
+  await tx.query(
+    `INSERT INTO audit_log (actor_id, action, entity, entity_id, detail, created_at, prev_hash, hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      fields.actorId,
+      fields.action,
+      fields.entity,
+      fields.entityId,
+      fields.detail,
+      fields.createdAt,
+      fields.prevHash,
+      hashOf(fields),
+    ],
+  );
+}
+
+/** Hitung ulang seluruh rantai. Baris yang diubah, disisipkan, atau dihapus di tengah ketahuan. */
+export async function verifyAudit(db: Queryable): Promise<AuditVerification> {
+  const BATCH = 1000;
+  let prevHash = GENESIS;
+  let lastId = 0;
+  let checked = 0;
+  for (;;) {
+    const batch = await rows<HashedFields & { id: number; hash: string }>(
+      db,
+      `SELECT id, actor_id AS "actorId", action, entity, entity_id AS "entityId",
+              detail::text AS detail, created_at AS "createdAt", prev_hash AS "prevHash", hash
+       FROM audit_log WHERE id > $1 ORDER BY id LIMIT ${BATCH}`,
+      [lastId],
+    );
+    for (const row of batch) {
+      if (row.prevHash !== prevHash || hashOf(row) !== row.hash) {
+        return { valid: false, checked, brokenAt: row.id, headHash: null };
+      }
+      prevHash = row.hash;
+      lastId = row.id;
+      checked += 1;
+    }
+    if (batch.length < BATCH) {
+      return { valid: true, checked, brokenAt: null, headHash: checked > 0 ? prevHash : null };
+    }
+  }
+}

@@ -1,0 +1,57 @@
+# Arsitektur
+
+Satu aplikasi modular: API dan web dirilis sebagai satu kontainer di samping satu PostgreSQL. Saat bencana, yang memasang bisa jadi satu relawan dengan satu server. Lebih sedikit bagian berarti lebih sedikit yang rusak.
+
+```mermaid
+flowchart LR
+  subgraph HP["Perangkat petugas"]
+    UI[React PWA] --> Q[(IndexedDB<br/>data terakhir + antrean)]
+  end
+  UI -->|HTTPS, cookie sesi,<br/>Idempotency-Key| API[Fastify]
+  API --> DB[(PostgreSQL)]
+  API -. fungsi murni .-> ALOKASI[Mesin alokasi]
+```
+
+## Keputusan
+
+### 1. Monorepo TypeScript
+
+Kontrak API ditulis sekali dengan Zod di `packages/shared`. Server memakainya untuk validasi dan web untuk tipe, sehingga perubahan yang tidak cocok gagal saat `typecheck`.
+
+### 2. Kebenaran stok dijaga PostgreSQL
+
+- `stock_movements` hanya bisa ditambah (dijaga trigger). `stock_balances` adalah ringkasannya dan diubah dalam transaksi yang sama.
+- `CHECK (reserved <= on_hand)` membuat janji melebihi stok mustahil disimpan, sekalipun kode aplikasi salah.
+- Semua perubahan stok lewat satu fungsi, `changeStock`, yang mengunci baris dengan urutan tetap agar tidak deadlock.
+- Urutan kunci dalam transaksi: pengiriman → permintaan → saldo stok → audit.
+
+SQL ditulis langsung, tanpa ORM, karena penguncian dan agregasi adalah inti sistem dan perlu terlihat jelas saat ditinjau.
+
+### 3. Alokasi adalah fungsi murni dan hanya usulan
+
+`planAllocation` tidak menyentuh database. Masukan yang sama selalu memberi hasil yang sama, jadi bisa diuji dengan ratusan kasus acak dan dijelaskan ke publik.
+
+Skor 5–100 = urgensi (maks 40) + kekurangan terhadap target 3 hari (maks 40) + kelompok rentan (maks 20). Stok dibagi proporsional terhadap `sisa kebutuhan × skor`, lalu diambil dari gudang terdekat. Pembagian proporsional dipilih alih-alih "yang tertinggi mengambil semua" agar posko berskor rendah tidak dibiarkan kosong.
+
+Saat disetujui, server memeriksa ulang sisa kebutuhan dan stok di bawah kunci. Usulan yang basi ditolak dengan 409.
+
+### 4. Luring lewat antrean, bukan sinkronisasi dua arah
+
+Petugas lapangan hanya menambah kejadian, jadi tidak perlu CRDT atau penggabungan konflik.
+
+- Setiap catatan membawa `Idempotency-Key`. Kunci, perubahan data, dan jawaban server disimpan dalam satu transaksi, sehingga pengiriman ulang aman.
+- Catatan dikirim berurutan. Bila server menolak isinya, catatan ditahan dan alasannya ditampilkan.
+- Persetujuan alokasi, pembatalan, dan penyesuaian stok sengaja butuh sambungan karena bergantung pada keadaan terkini.
+
+### 5. Jejak audit berantai
+
+Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan diserialkan dengan advisory lock. Ini membatasi jumlah tulis per detik, dan dapat diterima untuk beban kerja logistik.
+
+### 6. Keamanan
+
+- Sesi berupa token acak dalam cookie `HttpOnly`; database hanya menyimpan hash-nya. Kata sandi memakai scrypt.
+- Permintaan tulis dari origin lain ditolak. CSP hanya mengizinkan sumber sendiri.
+- Petugas dibatasi ke lokasinya di server, bukan hanya disembunyikan di tampilan.
+- Yang memberangkatkan barang tidak bisa mengonfirmasi penerimaannya. Aturan ini juga dijaga `CHECK` di database.
+- Data pengungsi hanya berupa jumlah. Tidak ada nama, NIK, atau data kesehatan perorangan, dan sebaiknya tetap begitu.
+- Data terakhir tersimpan di perangkat petugas sampai keluar, jadi perangkat perlu dikunci dengan PIN.

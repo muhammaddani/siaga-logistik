@@ -1,0 +1,33 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+import pkg from './package.json' with { type: 'json' };
+
+export default defineConfig({
+  // Data tersimpan dari versi lama dibuang bila bentuknya mungkin berubah.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'Siaga Logistik',
+        short_name: 'Siaga',
+        description: 'Penyaluran bantuan bencana dari gudang sampai posko',
+        lang: 'id',
+        display: 'standalone',
+        start_url: '/',
+        theme_color: '#123c36',
+        background_color: '#f4f6f3',
+        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+      workbox: {
+        // Hanya kerangka aplikasi. Data API disimpan TanStack Query agar bisa dihapus saat keluar.
+        globPatterns: ['**/*.{js,css,html,svg}'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(healthz|readyz)$/],
+      },
+    }),
+  ],
+  server: { proxy: { '/api': 'http://127.0.0.1:3000' } },
+});

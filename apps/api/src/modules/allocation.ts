@@ -1,0 +1,202 @@
+import {
+  ApprovePlanInput,
+  coverageDays,
+  type DemandLine,
+  Plan,
+  planAllocation,
+  type SupplyLine,
+} from '@siaga/shared';
+import { z } from 'zod';
+import { appendAudit } from '../lib/audit.ts';
+import { allow } from '../lib/auth.ts';
+import { runCommand } from '../lib/command.ts';
+import { insertId, rows, transaction } from '../lib/db.ts';
+import { conflict, invalid } from '../lib/errors.ts';
+import { changeStock, type StockChange } from '../lib/stock.ts';
+import { LINE_PROGRESS } from './requests.ts';
+import type { App, Context } from './types.ts';
+
+interface DemandRow extends Omit<DemandLine, 'coverageDays' | 'vulnerableShare' | 'location'> {
+  lat: number;
+  lng: number;
+  population: number;
+  vulnerable: number;
+  perPersonPerDay: number | null;
+  poskoStock: number;
+}
+
+export function allocationRoutes(app: App, { pool }: Context) {
+  app.get(
+    '/allocation/plan',
+    {
+      schema: {
+        tags: ['Alokasi'],
+        summary: 'Usulan pembagian stok gudang ke semua permintaan terbuka',
+        response: { 200: Plan },
+      },
+      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
+    },
+    async () => {
+      const [demandRows, supplyRows] = await transaction(
+        pool,
+        async (tx) =>
+          [
+            await rows<DemandRow>(
+              tx,
+              `SELECT r.id AS "requestId", r.posko_id AS "poskoId", p.item_id AS "itemId", r.urgency,
+                    p.requested - p.in_progress - p.received AS outstanding,
+                    l.lat, l.lng, l.population, l.vulnerable,
+                    i.per_person_per_day::float8 AS "perPersonPerDay",
+                    (coalesce(b.on_hand, 0) + coalesce((
+                      SELECT sum(sl.quantity) FROM shipments s
+                      JOIN shipment_lines sl ON sl.shipment_id = s.id
+                      WHERE s.posko_id = r.posko_id AND sl.item_id = p.item_id
+                        AND s.status IN ('DISIAPKAN', 'DI_JALAN')), 0))::float8 AS "poskoStock"
+             FROM requests r
+             JOIN (${LINE_PROGRESS}) p ON p.request_id = r.id
+             JOIN locations l ON l.id = r.posko_id
+             JOIN items i ON i.id = p.item_id
+             LEFT JOIN stock_balances b ON b.location_id = r.posko_id AND b.item_id = p.item_id
+             WHERE r.status = 'TERBUKA' AND p.requested > p.in_progress + p.received`,
+            ),
+            await rows<Omit<SupplyLine, 'location'> & { lat: number; lng: number }>(
+              tx,
+              `SELECT b.location_id AS "warehouseId", b.item_id AS "itemId",
+                    b.on_hand - b.reserved AS available, l.lat, l.lng
+             FROM stock_balances b JOIN locations l ON l.id = b.location_id
+             WHERE l.type = 'GUDANG' AND b.on_hand > b.reserved`,
+            ),
+          ] as const,
+        'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
+      );
+
+      const demands = demandRows.map((d) => ({
+        requestId: d.requestId,
+        poskoId: d.poskoId,
+        itemId: d.itemId,
+        outstanding: d.outstanding,
+        urgency: d.urgency,
+        coverageDays: coverageDays(d.poskoStock, d.population, d.perPersonPerDay),
+        vulnerableShare: d.population > 0 ? d.vulnerable / d.population : 0,
+        location: { lat: d.lat, lng: d.lng },
+      }));
+      const lines = planAllocation(
+        demands,
+        supplyRows.map(({ lat, lng, ...s }) => ({ ...s, location: { lat, lng } })),
+      );
+
+      const unmet = new Map<number, number>();
+      for (const d of demands) unmet.set(d.itemId, (unmet.get(d.itemId) ?? 0) + d.outstanding);
+      for (const l of lines) unmet.set(l.itemId, (unmet.get(l.itemId) ?? 0) - l.quantity);
+      return {
+        lines,
+        unmet: [...unmet].flatMap(([itemId, quantity]) =>
+          quantity > 0 ? [{ itemId, quantity }] : [],
+        ),
+      };
+    },
+  );
+
+  app.post(
+    '/allocation/approve',
+    {
+      schema: {
+        tags: ['Alokasi'],
+        summary: 'Setujui pembagian: kunci stok dan buat pengiriman',
+        body: ApprovePlanInput,
+        response: { 201: z.object({ shipmentIds: z.array(z.number().int()) }) },
+      },
+      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
+    },
+    async (request, reply) => {
+      const { lines } = request.body;
+      const result = await runCommand(pool, request, async (tx, user) => {
+        const requestIds = [...new Set(lines.map((l) => l.requestId))];
+        const warehouseIds = [...new Set(lines.map((l) => l.warehouseId))];
+
+        // Kunci permintaan dulu: dua koordinator tidak bisa memenuhi kebutuhan yang sama dua kali.
+        const open = await rows<{ id: number; poskoId: number }>(
+          tx,
+          `SELECT id, posko_id AS "poskoId" FROM requests
+           WHERE id = ANY($1) AND status = 'TERBUKA' ORDER BY id FOR UPDATE`,
+          [requestIds],
+        );
+        if (open.length !== requestIds.length) {
+          throw conflict('Ada permintaan yang sudah tidak terbuka. Muat ulang usulan.');
+        }
+        const warehouses = await rows(
+          tx,
+          `SELECT id FROM locations WHERE id = ANY($1) AND type = 'GUDANG'`,
+          [warehouseIds],
+        );
+        if (warehouses.length !== warehouseIds.length) throw invalid('Asal harus berupa gudang');
+
+        const outstanding = new Map(
+          (
+            await rows<{ key: string; quantity: number }>(
+              tx,
+              `SELECT request_id || ':' || item_id AS key,
+                      requested - in_progress - received AS quantity
+               FROM (${LINE_PROGRESS}) p WHERE request_id = ANY($1)`,
+              [requestIds],
+            )
+          ).map((r) => [r.key, r.quantity]),
+        );
+        const shipments = new Map<string, typeof lines>();
+        const reservations = new Map<string, StockChange>();
+        for (const line of lines) {
+          const need = `${line.requestId}:${line.itemId}`;
+          const left = (outstanding.get(need) ?? 0) - line.quantity;
+          if (left < 0) {
+            throw conflict(
+              `Alokasi melebihi sisa kebutuhan permintaan #${line.requestId}. Muat ulang usulan.`,
+            );
+          }
+          outstanding.set(need, left);
+
+          const route = `${line.requestId}:${line.warehouseId}`;
+          shipments.set(route, [...(shipments.get(route) ?? []), line]);
+
+          const shelf = `${line.warehouseId}:${line.itemId}`;
+          const reserved = (reservations.get(shelf)?.reserved ?? 0) + line.quantity;
+          reservations.set(shelf, {
+            locationId: line.warehouseId,
+            itemId: line.itemId,
+            onHand: 0,
+            reserved,
+          });
+        }
+        await changeStock(tx, [...reservations.values()]);
+
+        const poskoOf = new Map(open.map((r) => [r.id, r.poskoId]));
+        const shipmentIds: number[] = [];
+        for (const group of shipments.values()) {
+          const head = group[0];
+          if (!head) continue;
+          const id = await insertId(
+            tx,
+            `INSERT INTO shipments (request_id, warehouse_id, posko_id, created_by)
+             VALUES ($1, $2, $3, $4) RETURNING id`,
+            [head.requestId, head.warehouseId, poskoOf.get(head.requestId), user.id],
+          );
+          for (const line of group) {
+            await tx.query(
+              'INSERT INTO shipment_lines (shipment_id, item_id, quantity) VALUES ($1, $2, $3)',
+              [id, line.itemId, line.quantity],
+            );
+          }
+          shipmentIds.push(id);
+        }
+        await appendAudit(tx, {
+          actorId: user.id,
+          action: 'SETUJUI_ALOKASI',
+          entity: 'pengiriman',
+          entityId: shipmentIds.join(','),
+          detail: { lines },
+        });
+        return { shipmentIds };
+      });
+      return reply.code(201).send(result);
+    },
+  );
+}

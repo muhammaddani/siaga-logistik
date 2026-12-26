@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.env
+*.log
+*.tsbuildinfo
+test-results/
+playwright-report/
+coverage/

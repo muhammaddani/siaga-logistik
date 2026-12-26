@@ -1,0 +1,104 @@
+# Siaga Logistik
+
+Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipakai petugas lapangan saat tidak ada sinyal.
+
+**English.** An open-source relief logistics system: multi-warehouse stock, explainable allocation, chain-of-custody shipments, offline-first field app, and a tamper-evident audit log. The interface is in Indonesian.
+
+![Usulan alokasi dengan alasan prioritas](docs/alokasi.png)
+
+## Masalah yang diselesaikan
+
+| Di lapangan                                          | Di sistem ini                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Bantuan menumpuk di satu posko, kosong di posko lain | Usulan alokasi memakai urgensi, sisa hari stok, dan porsi kelompok rentan. Skornya dirinci, dan keputusan tetap di koordinator |
+| Barang yang sama dijanjikan ke dua posko             | Stok dikunci saat alokasi disetujui, dan dijaga oleh aturan di database                                                        |
+| Barang berkurang di jalan tanpa penjelasan           | Penerima menghitung sendiri. Selisih wajib dijelaskan dan kembali menjadi sisa kebutuhan                                       |
+| Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                     |
+| Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                      |
+
+Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**. Lihat [batasannya](#batasan).
+
+## Coba di komputer sendiri
+
+Perlu Docker.
+
+```sh
+cp .env.example .env          # ganti kata sandinya
+docker compose up --build -d
+docker compose exec app node dist/cli.js seed-demo
+```
+
+Buka <http://localhost:3000>. Kata sandi semua akun contoh: `siaga-demo-2026`.
+
+| Akun                                             | Peran                                          |
+| ------------------------------------------------ | ---------------------------------------------- |
+| `koordinator`                                    | Menyetujui alokasi, melihat semua lokasi       |
+| `gudang.padang`, `gudang.agam`                   | Mencatat bantuan masuk, memberangkatkan barang |
+| `posko.melati`, `posko.anggrek`, `posko.kenanga` | Meminta, menerima, dan membagikan barang       |
+| `admin`                                          | Semua hak koordinator, ditambah mengelola akun |
+
+Semua lokasi, orang, dan angka pada data contoh adalah fiktif.
+
+## Alur kerja
+
+```mermaid
+flowchart LR
+  A[Posko meminta] --> B[Sistem mengusulkan pembagian]
+  B --> C[Koordinator menyetujui<br/>stok dikunci]
+  C --> D[Gudang memberangkatkan<br/>stok keluar]
+  D --> E[Posko menghitung dan menerima<br/>stok masuk]
+  E -->|barang kurang| B
+  E --> F[Posko membagikan ke pengungsi]
+```
+
+## Pengembangan
+
+Perlu Node.js 22, pnpm 10, dan PostgreSQL 16 dengan pengguna `siaga` (kata sandi `siaga`) serta database `siaga` dan `siaga_test`.
+
+```sh
+pnpm install
+pnpm db:seed      # migrasi dan data contoh
+pnpm dev          # web di http://localhost:5173, API di :3000
+```
+
+| Perintah                      | Isi                                                                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                   | Tes unit, tes sifat (property-based), dan tes API terhadap PostgreSQL sungguhan. **Menghapus isi `siaga_test`** |
+| `pnpm build && pnpm test:e2e` | Alur penuh di browser, termasuk mode tanpa sinyal. Perlu database kosong `siaga_e2e`                            |
+| `pnpm lint`, `pnpm typecheck` | Gaya kode dan tipe                                                                                              |
+
+```
+apps/api         API Fastify, migrasi SQL, dan CLI
+apps/web         Aplikasi React (PWA)
+packages/shared  Kontrak API (Zod) dan mesin alokasi
+```
+
+Keputusan teknis dan alasannya ada di [docs/arsitektur.md](docs/arsitektur.md). Dokumen OpenAPI tersedia di `/api/openapi.json`.
+
+## Pemasangan untuk dipakai sungguhan
+
+1. Pasang reverse proxy HTTPS di depan port 3000.
+2. Di `.env`, isi `APP_ORIGIN` dengan alamat HTTPS dan `TRUSTED_PROXIES` dengan alamat proxy.
+3. Jangan jalankan `seed-demo`. Buat admin pertama:
+
+   ```sh
+   docker compose exec -e ADMIN_PASSWORD app node dist/cli.js create-admin nama.admin "Nama Admin"
+   ```
+
+   Isi variabel `ADMIN_PASSWORD` di terminal lebih dulu, lalu ganti kata sandinya setelah masuk.
+4. Jadwalkan `pg_dump` ke tempat lain dan **uji pemulihannya**.
+5. Simpan hash terakhir dari halaman Audit di luar sistem secara berkala.
+
+## Batasan
+
+- Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Angkanya ada di [`allocation.ts`](packages/shared/src/allocation.ts).
+- Jarak dihitung garis lurus, belum memperhitungkan jalan putus.
+- Belum ada tanggal kedaluwarsa per batch, foto bukti serah terima, atau notifikasi.
+- Satu pemasangan untuk satu operasi tanggap darurat.
+- Jejak audit mendeteksi perubahan di tengah rantai. Pemotongan bagian akhir, atau penulisan ulang seluruh rantai oleh pemegang akses database, hanya ketahuan bila hash terakhir disimpan di luar sistem.
+
+## Ikut berkontribusi
+
+Baca [CONTRIBUTING.md](CONTRIBUTING.md). Celah keamanan dilaporkan lewat jalur di [SECURITY.md](SECURITY.md).
+
+Lisensi: [Apache-2.0](LICENSE).
