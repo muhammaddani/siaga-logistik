@@ -1,0 +1,57 @@
+# HANYA UNTUK UJI. Layanan push palsu yang menyamar sebagai fcm.googleapis.com di jaringan Docker,
+# agar notifikasi bisa diuji dalam jumlah besar tanpa mengganggu layanan push sungguhan.
+# Kode aplikasi tidak berubah: aplikasi mempercayai sertifikat palsu ini hanya lewat
+# NODE_EXTRA_CA_CERTS di bawah. Jangan pernah dipakai bersama compose.prod.yaml.
+#
+#   docker compose -f compose.yaml -f scripts/uji-push/compose.yaml up -d --build --wait
+services:
+  push-palsu:
+    image: node:22-alpine
+    command: ["node", "/uji/push-palsu.mjs"]
+    environment:
+      PUSH_LATENCY_MS: ${PUSH_LATENCY_MS:-150}
+    volumes:
+      # Jalur relatif dihitung dari folder proyek (berkas compose pertama).
+      - ./scripts/uji-push:/uji:ro
+    ports:
+      # Skrip uji di komputer ini mendaftarkan kunci HP dan membaca catatan kiriman.
+      - "127.0.0.1:4100:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/sehat"]
+      interval: 2s
+      retries: 15
+
+  push-tls:
+    image: caddy:2.11-alpine
+    depends_on:
+      push-palsu: { condition: service_healthy }
+    # Bagikan sertifikat akar Caddy ke aplikasi; folder data Caddy sendiri hanya bisa dibaca root.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        caddy run --config /etc/caddy/Caddyfile &
+        until [ -f /data/caddy/pki/authorities/local/root.crt ]; do sleep 0.5; done;
+        cp /data/caddy/pki/authorities/local/root.crt /bagi/root.crt && chmod 644 /bagi/root.crt;
+        wait
+    volumes:
+      - ./scripts/uji-push/Caddyfile:/etc/caddy/Caddyfile:ro
+      - push_ca:/bagi
+    networks:
+      default:
+        aliases: [fcm.googleapis.com]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/bagi/root.crt"]
+      interval: 2s
+      retries: 30
+
+  app:
+    depends_on:
+      push-tls: { condition: service_healthy }
+    environment:
+      NODE_EXTRA_CA_CERTS: /push-ca/root.crt
+    volumes:
+      - push_ca:/push-ca:ro
+
+volumes:
+  push_ca:

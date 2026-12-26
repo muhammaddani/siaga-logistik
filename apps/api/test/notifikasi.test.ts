@@ -215,6 +215,45 @@ describe('pengiriman ke HP', () => {
     await clearQueue();
   });
 
+  it('coba ulang hanya ke HP yang belum menerima, bukan ke semua HP orang itu', async () => {
+    await clearQueue();
+    await koordinator.post('/push/subscriptions', device('koordinator-3'));
+    await koordinator.post('/push/test');
+    const busy = device('koordinator-3').endpoint;
+    const first: string[] = [];
+    await deliverPending(t.pool, config, async (subscription) => {
+      first.push(subscription.endpoint);
+      if (subscription.endpoint === busy) throw new WebPushError('sibuk', 503, {}, '', busy);
+    });
+    expect(first.sort()).toEqual([device('koordinator').endpoint, busy].sort());
+    // Majukan jadwal coba ulang agar bisa diuji seketika.
+    await t.pool.query('UPDATE notifications SET next_attempt_at = now()');
+    const second: string[] = [];
+    await deliverPending(t.pool, config, async (subscription) => {
+      second.push(subscription.endpoint);
+    });
+    expect(second).toEqual([busy]);
+    expect(await queued()).toEqual([]);
+  });
+
+  it('mengirim banyak notifikasi sekaligus, tidak satu per satu', async () => {
+    await clearQueue();
+    for (let i = 0; i < 40; i++) await koordinator.post('/push/test');
+    const delay = 50;
+    const started = Date.now();
+    let sent = 0;
+    let claimed = 1;
+    while (claimed > 0) {
+      claimed = await deliverPending(t.pool, config, async () => {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        sent += 1;
+      });
+    }
+    // 40 notifikasi ke 2 HP: berurutan butuh 80 × 50 ms = 4 detik.
+    expect(sent).toBe(80);
+    expect(Date.now() - started).toBeLessThan(80 * delay * 0.25);
+  });
+
   it('HP dilepas saat kata sandi direset atau akun dinonaktifkan', async () => {
     const id = await idOf(t.pool, 'users', 'Petugas Posko Melati');
     const count = async () =>

@@ -10,10 +10,19 @@
 // Setiap pengguna maya mengaku punya alamat sendiri lewat X-Forwarded-For. Agar itu dipercaya,
 // jalankan aplikasi dengan TRUSTED_PROXIES berisi jaringan Docker, misalnya
 // TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16. Tanpa itu, semua pengguna maya berbagi satu alamat.
-import { randomBytes } from 'node:crypto';
+//
+// --notifikasi[=alamat]: setiap petugas maya juga mendaftarkan HP dengan kunci asli, dan di akhir
+// uji setiap notifikasi yang diterima layanan push palsu (scripts/uji-push) dicocokkan dengan
+// jejak audit. Jalankan aplikasi dengan scripts/uji-push/compose.yaml; COMPOSE_FILE harus memuatnya
+// karena skrip membaca database lewat docker compose. Alamat bawaan: http://127.0.0.1:4100.
+import { execFileSync } from 'node:child_process';
+import { createECDH, randomBytes } from 'node:crypto';
 
+const args = process.argv.slice(2);
+const pushFlag = args.find((a) => a.startsWith('--notifikasi'));
+const PUSH_FAKE = pushFlag ? (pushFlag.split('=')[1] ?? 'http://127.0.0.1:4100') : null;
 const [base = 'http://localhost:3000', seconds = '60', poskoCount = '40', gudangCount = '10'] =
-  process.argv.slice(2);
+  args.filter((a) => !a.startsWith('--'));
 const DURATION = Number(seconds) * 1000;
 const DEMO = 'siaga-demo-2026';
 const NEW_PASSWORD = 'uji-beban-2026';
@@ -130,6 +139,38 @@ const poskoUsers = await Promise.all(
 const coordinators = await Promise.all(
   [1, 2, 3].map((n) => makeUser(`uji.koordinator${n}`, 'KOORDINATOR', null)),
 );
+
+// HP yang berlangganan notifikasi. Sebagian sengaja bermasalah, seperti di lapangan:
+// sibuk-* menolak kiriman pertama (503), hilang-* aplikasinya sudah dihapus (410).
+const devices = [];
+if (PUSH_FAKE) {
+  const plan = [
+    ...poskoUsers.map(({ c }, i) => [
+      c,
+      [`hp-${c.label}`, ...(i < 5 ? [`hilang-${c.label}`] : [])],
+    ]),
+    ...gudangUsers.map(({ c }) => [c, [`hp-${c.label}`, `hp2-${c.label}`]]),
+    ...coordinators.map((c) => [c, [`hp-${c.label}`, `sibuk-${c.label}`]]),
+  ];
+  const keys = [];
+  for (const [c, names] of plan) {
+    for (const id of names) {
+      const ecdh = createECDH('prime256v1');
+      ecdh.generateKeys();
+      const auth = randomBytes(16).toString('base64url');
+      const publicKey = ecdh.getPublicKey().toString('base64url');
+      keys.push({ id, publicKey, privateKey: ecdh.getPrivateKey().toString('base64url'), auth });
+      await c.ok('daftar HP', '/push/subscriptions', {
+        endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
+        keys: { p256dh: publicKey, auth },
+      });
+      devices.push(id);
+    }
+  }
+  await fetch(`${PUSH_FAKE}/kunci`, { method: 'POST', body: JSON.stringify(keys) });
+  await fetch(`${PUSH_FAKE}/catatan`, { method: 'DELETE' });
+  console.log(`${devices.length} HP berlangganan notifikasi.`);
+}
 
 for (const { c, id } of gudangUsers) {
   await c.ok('bantuan masuk', '/stock/receipts', {
@@ -362,6 +403,141 @@ if (requestsAfter - requestsBefore !== tally.requests)
     `permintaan tercatat ${requestsAfter - requestsBefore}, yang berhasil dikirim ${tally.requests} (kiriman ganda tercatat dua kali?)`,
   );
 if (!audit.valid) problems.push(`rantai audit rusak di #${audit.brokenAt}`);
+
+// ---------- Notifikasi: setiap kejadian sampai ke setiap HP yang berhak, tepat sekali ----------
+if (PUSH_FAKE) {
+  const sql = (query) =>
+    execFileSync(
+      'docker',
+      [
+        'compose',
+        'exec',
+        '-T',
+        'db',
+        'psql',
+        '-U',
+        'siaga',
+        '-d',
+        'siaga',
+        '-At',
+        '-F',
+        '|',
+        '-c',
+        query,
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+  const lines = (text) => text.split('\n').filter(Boolean);
+
+  console.log('\nMenunggu antrean notifikasi habis (termasuk coba ulang untuk HP yang sibuk)...');
+  const waitStart = Date.now();
+  let pending = Number(sql('SELECT count(*) FROM notifications'));
+  while (pending > 0 && Date.now() - waitStart < 300_000) {
+    await sleep(3000);
+    pending = Number(sql('SELECT count(*) FROM notifications'));
+  }
+  const drainSeconds = (Date.now() - waitStart) / 1000;
+
+  // Penerima yang seharusnya, dihitung ulang dari jejak audit dengan aturan yang sama dengan server.
+  const expectedSql = `
+    WITH ev AS (
+      SELECT id, actor_id, action, entity_id, detail FROM audit_log
+      WHERE action IN ('BUAT_PERMINTAAN', 'SETUJUI_ALOKASI', 'BERANGKATKAN_PENGIRIMAN', 'TERIMA_DENGAN_SELISIH')
+    ), target AS (
+      SELECT ev.id, u.id AS user_id FROM ev JOIN users u
+        ON u.active AND u.id <> ev.actor_id AND u.role IN ('ADMIN', 'KOORDINATOR')
+      WHERE (ev.action = 'BUAT_PERMINTAAN' AND ev.detail->>'urgency' = 'KRITIS')
+         OR ev.action = 'TERIMA_DENGAN_SELISIH'
+      UNION ALL
+      SELECT ev.id, u.id FROM ev
+      CROSS JOIN LATERAL (SELECT DISTINCT (l->>'warehouseId')::int AS w
+                          FROM json_array_elements(ev.detail->'lines') l) w
+      JOIN users u ON u.active AND u.id <> ev.actor_id AND u.location_id = w.w
+      WHERE ev.action = 'SETUJUI_ALOKASI'
+      UNION ALL
+      SELECT ev.id, u.id FROM ev JOIN shipments s ON s.id = ev.entity_id::int
+      JOIN users u ON u.active AND u.id <> ev.actor_id AND u.location_id = s.posko_id
+      WHERE ev.action = 'BERANGKATKAN_PENGIRIMAN'
+    )
+    SELECT p.endpoint, count(*) FROM target t JOIN push_subscriptions p ON p.user_id = t.user_id
+    GROUP BY p.endpoint`;
+  const expected = new Map(
+    lines(sql(expectedSql)).map((l) => {
+      const [endpoint, n] = l.split('|');
+      return [endpoint.split('/').pop(), Number(n)];
+    }),
+  );
+  const records = await (await fetch(`${PUSH_FAKE}/catatan`)).json();
+  const accepted = records.filter((r) => r.status === 201);
+  const got = new Map();
+  for (const r of accepted) got.set(r.device, (got.get(r.device) ?? 0) + 1);
+  let missing = 0;
+  let extra = 0;
+  const wrong = [];
+  for (const [device, n] of expected) {
+    const g = got.get(device) ?? 0;
+    if (g < n) missing += n - g;
+    if (g > n) extra += g - n;
+    if (g !== n) wrong.push(`${device}: seharusnya ${n}, diterima ${g}`);
+  }
+  for (const [device, g] of got) {
+    if (!expected.has(device)) {
+      extra += g;
+      wrong.push(`${device}: tidak berhak, diterima ${g}`);
+    }
+  }
+  // Kejadian bertanda unik (permintaan-, kiriman-, selisih-) tidak boleh sampai dua kali ke HP yang sama.
+  const perTag = new Map();
+  for (const r of accepted) {
+    const tag = r.payload?.tag ?? '';
+    if (!/^(permintaan|kiriman|selisih)-/.test(tag)) continue;
+    perTag.set(`${r.device}|${tag}`, (perTag.get(`${r.device}|${tag}`) ?? 0) + 1);
+  }
+  const duplicates = [...perTag.values()].reduce((sum, n) => sum + Math.max(0, n - 1), 0);
+  const unreadable = accepted.filter((r) => r.error || !r.payload?.title || !r.payload?.url).length;
+  const badHeaders = records.filter(
+    (r) => !r.vapid || r.encoding !== 'aes128gcm' || r.ttl !== '86400',
+  ).length;
+  const goneLeft = Number(
+    sql(`SELECT count(*) FROM push_subscriptions WHERE endpoint LIKE '%/hilang-%'`),
+  );
+  const dispatched = new Map(
+    lines(
+      sql(`SELECT entity_id, (extract(epoch FROM created_at) * 1000)::bigint FROM audit_log
+           WHERE action = 'BERANGKATKAN_PENGIRIMAN'`),
+    ).map((l) => {
+      const [id, at] = l.split('|');
+      return [`kiriman-${id}`, Number(at)];
+    }),
+  );
+  const latency = accepted
+    .filter((r) => dispatched.has(r.payload?.tag) && !r.device.startsWith('sibuk-'))
+    .map((r) => r.receivedAt - dispatched.get(r.payload.tag));
+  const totalExpected = [...expected.values()].reduce((a, b) => a + b, 0);
+
+  console.log(
+    `HP berlangganan: ${devices.length}; antrean habis ${drainSeconds.toFixed(0)} detik setelah beban selesai`,
+  );
+  console.log(
+    `Notifikasi: seharusnya ${totalExpected}, diterima ${accepted.length}, hilang ${missing}, berlebih ${extra} (ganda ${duplicates})`,
+  );
+  console.log(
+    `Ditolak HP sibuk lalu dicoba ulang: ${records.filter((r) => r.status === 503).length}; dijawab hilang (410): ${records.filter((r) => r.status === 410).length}`,
+  );
+  if (latency.length) {
+    console.log(
+      `Kiriman berangkat sampai notifikasi tiba di HP posko: median ${pct(latency, 50)} ms, p95 ${pct(latency, 95)} ms, maks ${Math.max(...latency)} ms`,
+    );
+  }
+  if (pending > 0) problems.push(`${pending} notifikasi masih antre setelah 5 menit`);
+  if (missing) problems.push(`${missing} notifikasi tidak sampai`);
+  if (extra) problems.push(`${extra} notifikasi berlebih, ${duplicates} di antaranya ganda`);
+  if (unreadable)
+    problems.push(`${unreadable} notifikasi tidak bisa dibuka atau isinya tidak lengkap`);
+  if (badHeaders) problems.push(`${badHeaders} kiriman tanpa VAPID, enkripsi, atau TTL yang benar`);
+  if (goneLeft) problems.push(`${goneLeft} langganan HP yang hilang tidak dibuang`);
+  for (const w of wrong.slice(0, 5)) problems.push(`notifikasi ${w}`);
+}
 console.log(
   `\nPemeriksaan kebenaran: ${problems.length === 0 ? 'SEMUA BENAR' : `${problems.length} MASALAH`}`,
 );

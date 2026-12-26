@@ -127,11 +127,37 @@ interface Due extends Message {
   id: string;
   userId: number;
   attempts: number;
+  /** Perangkat yang masih harus dicoba; null berarti semua perangkat penggunanya. */
+  pendingDevices: number[] | null;
+}
+
+interface Device {
+  id: number;
+  userId: number;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** Kiriman ke layanan push yang berjalan bersamaan. Masing-masing bisa makan ratusan milidetik. */
+const CONCURRENCY = 32;
+
+/** Jalankan tugas dengan paling banyak `limit` sekaligus. */
+async function inParallel<T>(items: T[], limit: number, work: (item: T) => Promise<void>) {
+  let next = 0;
+  const lanes = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const item = items[next++] as T;
+      await work(item);
+    }
+  });
+  await Promise.all(lanes);
 }
 
 /**
- * Kirim notifikasi yang sudah waktunya. Setiap baris diambil dengan jatah waktu, sehingga baris
- * yang gagal di tengah jalan dicoba lagi nanti. Mengembalikan jumlah notifikasi yang selesai.
+ * Kirim notifikasi yang sudah waktunya, beberapa sekaligus. Setiap baris diambil dengan jatah
+ * waktu, sehingga baris yang terhenti di tengah jalan dicoba lagi nanti. Coba ulang hanya ke
+ * perangkat yang belum menerima. Mengembalikan jumlah notifikasi yang diambil.
  */
 export async function deliverPending(
   pool: Pool,
@@ -144,61 +170,79 @@ export async function deliverPending(
     pool,
     `UPDATE notifications SET attempts = attempts + 1, next_attempt_at = now() + interval '2 minutes'
      WHERE id IN (SELECT id FROM notifications WHERE next_attempt_at <= now()
-                  ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)
-     RETURNING id, user_id AS "userId", title, body, url, tag, attempts`,
+                  ORDER BY id LIMIT 200 FOR UPDATE SKIP LOCKED)
+     RETURNING id, user_id AS "userId", title, body, url, tag, attempts,
+               pending_devices AS "pendingDevices"`,
   );
-  let finished = 0;
-  for (const note of due) {
-    const devices = await rows<{ id: number; endpoint: string; p256dh: string; auth: string }>(
-      pool,
-      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
-      [note.userId],
-    );
+  if (due.length === 0) return 0;
+
+  const devices = await rows<Device>(
+    pool,
+    `SELECT id, user_id AS "userId", endpoint, p256dh, auth FROM push_subscriptions
+     WHERE user_id = ANY($1)`,
+    [[...new Set(due.map((n) => n.userId))]],
+  );
+  const byUser = new Map<number, Device[]>();
+  for (const d of devices) byUser.set(d.userId, [...(byUser.get(d.userId) ?? []), d]);
+
+  const retry = new Map<string, number[]>(); // notifikasi -> perangkat yang perlu dicoba lagi
+  const gone = new Set<number>();
+  const tasks = due.flatMap((note) =>
+    (byUser.get(note.userId) ?? [])
+      .filter((d) => note.pendingDevices === null || note.pendingDevices.includes(d.id))
+      .map((device) => ({ note, device })),
+  );
+  await inParallel(tasks, CONCURRENCY, async ({ note, device }) => {
     const payload = JSON.stringify({
       title: note.title,
       body: note.body,
       url: note.url,
       tag: note.tag,
     });
-    let retry = false;
-    for (const device of devices) {
-      try {
-        await send(
-          { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
-          payload,
-          {
-            vapidDetails: { subject: config.pushContact, ...keys },
-            TTL: TTL_SECONDS,
-            urgency: 'high',
-            topic: note.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined,
-            timeout: 10_000,
-          },
-        );
-      } catch (error) {
-        const status = error instanceof webPush.WebPushError ? error.statusCode : 0;
-        if ([404, 410, 403].includes(status)) {
-          // Langganan sudah tidak berlaku (aplikasi dihapus, izin dicabut, atau kunci berganti).
-          await pool.query('DELETE FROM push_subscriptions WHERE id = $1', [device.id]);
-        } else if (status === 0 || status === 429 || status >= 500) {
-          retry = true;
-        }
-        log?.warn({ status, notification: note.id }, 'Notifikasi gagal dikirim');
+    try {
+      await send(
+        { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
+        payload,
+        {
+          vapidDetails: { subject: config.pushContact, ...keys },
+          TTL: TTL_SECONDS,
+          urgency: 'high',
+          topic: note.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined,
+          timeout: 10_000,
+        },
+      );
+    } catch (error) {
+      const status = error instanceof webPush.WebPushError ? error.statusCode : 0;
+      if ([404, 410, 403].includes(status)) {
+        // Langganan sudah tidak berlaku (aplikasi dihapus, izin dicabut, atau kunci berganti).
+        gone.add(device.id);
+      } else if (status === 0 || status === 429 || status >= 500) {
+        retry.set(note.id, [...(retry.get(note.id) ?? []), device.id]);
       }
+      log?.warn({ status, notification: note.id }, 'Notifikasi gagal dikirim');
     }
-    if (retry && note.attempts < MAX_ATTEMPTS) {
+  });
+
+  if (gone.size) {
+    await pool.query('DELETE FROM push_subscriptions WHERE id = ANY($1)', [[...gone]]);
+  }
+  const done: string[] = [];
+  for (const note of due) {
+    const again = retry.get(note.id);
+    if (again && note.attempts < MAX_ATTEMPTS) {
       // Jeda makin panjang: 1, 2, 4, 8, 16 menit.
       await pool.query(
-        `UPDATE notifications SET next_attempt_at = now() + make_interval(mins => $2) WHERE id = $1`,
-        [note.id, 2 ** (note.attempts - 1)],
+        `UPDATE notifications SET next_attempt_at = now() + make_interval(mins => $2),
+                pending_devices = $3 WHERE id = $1`,
+        [note.id, 2 ** (note.attempts - 1), again],
       );
     } else {
-      await pool.query('DELETE FROM notifications WHERE id = $1', [note.id]);
-      finished += 1;
+      done.push(note.id);
     }
   }
-  return finished;
+  if (done.length) await pool.query('DELETE FROM notifications WHERE id = ANY($1)', [done]);
+  return due.length;
 }
-
 /**
  * Pekerja pengirim: bangun seketika lewat LISTEN, dan memeriksa ulang tiap 30 detik untuk
  * coba ulang. Mengembalikan fungsi untuk berhenti.
@@ -224,8 +268,9 @@ export async function startPushWorker(
     try {
       do {
         again = false;
-        let finished = 1;
-        while (finished > 0) finished = await deliverPending(pool, config, send, log);
+        // Terus ambil selama masih ada yang waktunya; yang dicoba ulang menunggu jadwalnya.
+        let claimed = 1;
+        while (claimed > 0) claimed = await deliverPending(pool, config, send, log);
       } while (again);
     } catch (error) {
       log.error(error, 'Pekerja notifikasi gagal');

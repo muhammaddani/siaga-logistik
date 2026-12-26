@@ -74,6 +74,7 @@ Spesifikasi server minimum belum diukur. Sebagai gambaran, di sebuah laptop deng
 
 - Data berisi 10.000 permintaan dan 300.000 pergerakan stok tetap menampilkan halaman utama dalam sekitar 0,1 detik.
 - 53 pengguna yang bekerja bersamaan tanpa jeda (141 permintaan per detik, kira-kira setara beban 700 petugas yang membuka aplikasi) dilayani tanpa galat. Median waktu membaca data 0,12 detik, dan setelahnya semua angka stok tetap benar.
+- Dengan 71 HP berlangganan notifikasi dan layanan push yang menjawab dalam 150 ms, 2.837 notifikasi dalam semenit semuanya sampai, tanpa yang hilang atau ganda. Median waktu dari kiriman berangkat sampai HP posko diberi tahu 0,27 detik.
 
 Ulangi uji ini dengan `scripts/uji-beban.mjs` di server Anda sendiri. Lihat [uji beban dan keamanan](#uji-beban-dan-keamanan).
 
@@ -279,6 +280,7 @@ node scripts/uji-keamanan.mjs http://localhost:3000
 ```
 
 - `uji-beban.mjs` membuat posko, gudang, dan akun uji, menjalankan semuanya bersamaan, mengirim sebagian catatan dua kali seperti saat sinyal putus, lalu memeriksa bahwa stok, kiriman, dan jejak audit tetap benar.
+- Dengan `--notifikasi`, `uji-beban.mjs` juga mendaftarkan HP berlangganan dengan kunci asli, sebagian sengaja sibuk (503) atau hilang (410). Notifikasi dikirim ke layanan push palsu di `scripts/uji-push/` yang menyamar sebagai `fcm.googleapis.com` hanya di jaringan Docker uji, membuka enkripsinya, dan mencatatnya. Di akhir uji, setiap notifikasi dicocokkan dengan jejak audit: tidak boleh ada yang hilang, ganda, atau salah alamat. Jalankan aplikasinya dengan `COMPOSE_FILE=compose.yaml:scripts/uji-push/compose.yaml` ditambah `TRUSTED_PROXIES` seperti di atas, lalu `node scripts/uji-beban.mjs http://localhost:3000 60 40 10 --notifikasi`.
 - `uji-keamanan.mjs` mencoba sekitar 60 cara serangan yang umum, di antaranya masuk tanpa akun, menebak kata sandi, injeksi SQL, mengakses lokasi lain, permintaan dari situs lain, rumus Excel jahat, dan membaca berkas server.
 
 `TRUSTED_PROXIES` di sini membuat alamat palsu dari skrip dipercaya, supaya setiap pengguna uji punya alamatnya sendiri. Jangan pakai rentang selebar itu di server sungguhan.

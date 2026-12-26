@@ -1,0 +1,8 @@
+# HTTPS untuk layanan push palsu yang menyamar sebagai fcm.googleapis.com, hanya di jaringan uji.
+{
+	local_certs
+	skip_install_trust
+}
+fcm.googleapis.com {
+	reverse_proxy push-palsu:4000
+}
