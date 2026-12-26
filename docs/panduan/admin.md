@@ -35,12 +35,12 @@ Jangan pernah memakai data contoh (`seed-demo`) pada pemasangan sungguhan.
 3. Isi **Kata sandi awal**, minimal 10 karakter. Pengguna wajib menggantinya saat pertama masuk.
 4. Pilih **Peran**:
 
-   | Peran          | Untuk                                                      | Lokasi tugas |
-   | -------------- | ---------------------------------------------------------- | ------------ |
-   | Admin          | Pengelola sistem dan akun                                  | Tidak ada    |
-   | Koordinator    | Pengambil keputusan alokasi di pusat                       | Tidak ada    |
-   | Petugas gudang | Petugas di satu gudang                                     | Wajib, gudang |
-   | Petugas posko  | Petugas di satu posko                                      | Wajib, posko |
+   | Peran          | Untuk                                | Lokasi tugas  |
+   | -------------- | ------------------------------------ | ------------- |
+   | Admin          | Pengelola sistem dan akun            | Tidak ada     |
+   | Koordinator    | Pengambil keputusan alokasi di pusat | Tidak ada     |
+   | Petugas gudang | Petugas di satu gudang               | Wajib, gudang |
+   | Petugas posko  | Petugas di satu posko                | Wajib, posko  |
 
 5. Untuk petugas gudang dan posko, pilih **Lokasi tugas**.
 6. Tekan **Tambah pengguna**.

@@ -57,12 +57,12 @@ chmod 600 .env
 
 Isi `.env`:
 
-| Variabel            | Isi                                                                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD` | Kata sandi database yang panjang dan acak, misalnya hasil `openssl rand -base64 24`. Jangan pakai contoh |
+| Variabel            | Isi                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POSTGRES_PASSWORD` | Kata sandi database yang panjang dan acak, misalnya hasil `openssl rand -base64 24`. Jangan pakai contoh                                                                                         |
 | `APP_ORIGIN`        | Alamat yang dibuka petugas, persis, misalnya `https://siaga.lembaga-anda.or.id`. Permintaan tulis dari alamat lain ditolak, dan cookie sesi otomatis hanya lewat HTTPS bila alamatnya `https://` |
-| `APP_TIMEZONE`      | `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT). Menentukan pergantian hari untuk kedaluwarsa dan laporan |
-| `TRUSTED_PROXIES`   | Alamat reverse proxy, lihat langkah 3                                                                     |
+| `APP_TIMEZONE`      | `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT). Menentukan pergantian hari untuk kedaluwarsa dan laporan                                                               |
+| `TRUSTED_PROXIES`   | Alamat reverse proxy, lihat langkah 3                                                                                                                                                            |
 
 `POSTGRES_PASSWORD` dipakai saat database pertama kali dibuat. Mengubahnya di `.env` setelah itu tidak mengubah kata sandi di database.
 
@@ -161,13 +161,13 @@ Petugas tidak perlu memasang ulang apa pun. Aplikasi di HP mereka memperbarui di
 
 ### Memantau
 
-| Perintah atau alamat           | Gunanya                                                   |
-| ------------------------------ | --------------------------------------------------------- |
-| `docker compose ps`            | Status kedua kontainer                                    |
-| `docker compose logs -f app`   | Log aplikasi, termasuk kesalahan                          |
-| `/healthz`                     | Menjawab `{"ok":true}` kalau aplikasi hidup               |
-| `/readyz`                      | Menjawab 200 kalau aplikasi bisa menjangkau database      |
-| `/api/openapi.json`            | Dokumen API untuk integrasi                               |
+| Perintah atau alamat         | Gunanya                                              |
+| ---------------------------- | ---------------------------------------------------- |
+| `docker compose ps`          | Status kedua kontainer                               |
+| `docker compose logs -f app` | Log aplikasi, termasuk kesalahan                     |
+| `/healthz`                   | Menjawab `{"ok":true}` kalau aplikasi hidup          |
+| `/readyz`                    | Menjawab 200 kalau aplikasi bisa menjangkau database |
+| `/api/openapi.json`          | Dokumen API untuk integrasi                          |
 
 Arahkan pemantau uptime ke `/readyz`.
 

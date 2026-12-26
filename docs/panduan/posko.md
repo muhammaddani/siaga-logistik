@@ -22,7 +22,11 @@ Untuk petugas di posko pengungsian. Anda bertugas meminta bantuan, menerima kiri
 
 ## Ringkasan
 
-Halaman pertama setelah masuk. Isinya:
+Halaman pertama setelah masuk.
+
+<img src="gambar/posko-ringkasan.png" alt="Ringkasan posko: angka permintaan dan kiriman, lalu daftar Perlu tindakan berisi tanda Genting dan Terima" width="300">
+
+Isinya:
 
 - **Angka ringkas:** permintaan terbuka, kiriman yang menunggu berangkat, kiriman di jalan, dan kiriman yang tiba dengan selisih. Tekan angkanya untuk membuka halaman terkait.
 - **Perlu tindakan:** daftar pekerjaan yang menunggu Anda, yang paling mendesak di atas. Tekan satu baris untuk langsung ke halamannya.
@@ -31,12 +35,12 @@ Halaman pertama setelah masuk. Isinya:
 
 Yang bisa muncul di **Perlu tindakan**:
 
-| Tanda           | Artinya                                                          | Yang dilakukan                                                    |
-| --------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Genting         | Suatu barang cukup kurang dari sehari dan belum diminta          | Ajukan permintaan sekarang                                        |
-| Kedaluwarsa     | Ada barang yang sudah lewat tanggal                              | Pisahkan barangnya, lalu catat pemusnahan                         |
-| Segera salurkan | Ada barang yang kedaluwarsa dalam 30 hari                        | Bagikan barang ini lebih dulu                                     |
-| Terima          | Ada kiriman menuju posko                                         | Siapkan tempat, lalu hitung isinya saat tiba                      |
+| Tanda           | Artinya                                                 | Yang dilakukan                               |
+| --------------- | ------------------------------------------------------- | -------------------------------------------- |
+| Genting         | Suatu barang cukup kurang dari sehari dan belum diminta | Ajukan permintaan sekarang                   |
+| Kedaluwarsa     | Ada barang yang sudah lewat tanggal                     | Pisahkan barangnya, lalu catat pemusnahan    |
+| Segera salurkan | Ada barang yang kedaluwarsa dalam 30 hari               | Bagikan barang ini lebih dulu                |
+| Terima          | Ada kiriman menuju posko                                | Siapkan tempat, lalu hitung isinya saat tiba |
 
 ## Memperbarui jumlah pengungsi
 
@@ -49,6 +53,8 @@ Jumlah ini dipakai untuk menghitung ketahanan stok dan menentukan prioritas bant
 Kelompok rentan tidak boleh lebih besar dari total pengungsi.
 
 ## Mengajukan permintaan
+
+<img src="gambar/posko-permintaan.png" alt="Formulir Ajukan permintaan dengan urgensi Kritis, 500 liter air minum, dan catatan" width="300">
 
 1. Buka **Permintaan**.
 2. Pilih **Urgensi**:
@@ -77,6 +83,10 @@ Tekan **Batalkan permintaan** di kartu permintaan. Tombol ini hanya muncul selam
 
 Ini langkah paling penting. Angka yang Anda isi menjadi bukti serah terima.
 
+<img src="gambar/posko-terima.png" alt="Kartu kiriman berstatus Di jalan dengan kolom hitungan per barang dan tanggal kedaluwarsa, nama penerima, dan catatan selisih 2 kg beras" width="320">
+
+Pada contoh di atas, beras yang tiba 148 kg dari 150 kg yang dikirim, jadi alasannya ditulis di Catatan.
+
 1. Saat truk tiba, buka **Pengiriman**. Kiriman untuk posko Anda berstatus **Di jalan**.
 2. Cocokkan nomor kiriman (misalnya **#12**) dengan nomor di surat jalan yang dibawa sopir (**SJ-000012**).
 3. **Hitung sendiri** setiap barang yang turun. Isi jumlahnya di kolom setiap barang. Angka yang dikirim tampil samar sebagai petunjuk, tetapi yang Anda isi harus hasil hitungan Anda.
@@ -97,6 +107,8 @@ Satu konfirmasi berlaku untuk seluruh kiriman. Kalau barang datang dalam dua tru
 ## Mencatat pembagian ke pengungsi
 
 Setiap barang yang keluar dari posko dicatat di sini, supaya stok di sistem sama dengan stok di gudang posko.
+
+<img src="gambar/posko-pembagian.png" alt="Formulir Catat pembagian ke pengungsi berisi 120 bungkus mi instan untuk makan siang tenda A" width="300">
 
 1. Buka **Stok**, bagian **Catat pembagian ke pengungsi**.
 2. Pilih barang dan isi jumlahnya. Tambah baris untuk barang lain.

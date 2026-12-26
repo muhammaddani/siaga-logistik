@@ -4,15 +4,15 @@ Pesan yang mungkin muncul, artinya, dan apa yang perlu dilakukan. Pesan dikelomp
 
 ## Masuk dan akun
 
-| Pesan                                          | Artinya dan yang dilakukan                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Nama pengguna atau kata sandi salah            | Periksa ejaan dan huruf besar kecil pada kata sandi. Kalau lupa, minta admin mereset kata sandi. Akun yang dinonaktifkan juga menampilkan pesan ini |
-| Terlalu banyak percobaan. Coba lagi sebentar.  | Lebih dari 10 kali gagal masuk dalam semenit. Tunggu satu menit, lalu coba lagi dengan hati-hati                   |
-| Kata sandi Anda dibuatkan admin…               | Akun baru atau baru direset. Ganti kata sandi di halaman **Akun**, lalu menu lain akan muncul                       |
-| Ganti kata sandi awal Anda lebih dulu          | Sama seperti di atas                                                                                               |
-| Kata sandi saat ini salah                      | Saat mengganti kata sandi, kolom pertama harus berisi kata sandi yang sedang dipakai                               |
-| Kata sandi baru harus berbeda                  | Pilih kata sandi yang berbeda dari yang sekarang                                                                   |
-| Tiba-tiba kembali ke halaman masuk             | Sesi berakhir: sudah 7 hari, kata sandi diganti atau direset, atau akun dinonaktifkan. Masuk lagi. Catatan di antrean tidak hilang |
+| Pesan                                         | Artinya dan yang dilakukan                                                                                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nama pengguna atau kata sandi salah           | Periksa ejaan dan huruf besar kecil pada kata sandi. Kalau lupa, minta admin mereset kata sandi. Akun yang dinonaktifkan juga menampilkan pesan ini |
+| Terlalu banyak percobaan. Coba lagi sebentar. | Lebih dari 10 kali gagal masuk dalam semenit. Tunggu satu menit, lalu coba lagi dengan hati-hati                                                    |
+| Kata sandi Anda dibuatkan admin…              | Akun baru atau baru direset. Ganti kata sandi di halaman **Akun**, lalu menu lain akan muncul                                                       |
+| Ganti kata sandi awal Anda lebih dulu         | Sama seperti di atas                                                                                                                                |
+| Kata sandi saat ini salah                     | Saat mengganti kata sandi, kolom pertama harus berisi kata sandi yang sedang dipakai                                                                |
+| Kata sandi baru harus berbeda                 | Pilih kata sandi yang berbeda dari yang sekarang                                                                                                    |
+| Tiba-tiba kembali ke halaman masuk            | Sesi berakhir: sudah 7 hari, kata sandi diganti atau direset, atau akun dinonaktifkan. Masuk lagi. Catatan di antrean tidak hilang                  |
 
 ## Tanpa sinyal
 
@@ -46,29 +46,29 @@ Keluar dari akun harus menghubungi server. Tunggu sampai ada sinyal.
 
 ## Permintaan dan alokasi
 
-| Pesan                                                              | Artinya dan yang dilakukan                                                                              |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Barang yang sama tidak boleh ditulis dua kali                      | Satukan jumlahnya dalam satu baris. Pengecualian: bantuan masuk dengan tanggal kedaluwarsa berbeda     |
-| Permintaan hanya bisa dibuat untuk posko yang masih aktif          | Posko sudah ditutup. Minta koordinator membukanya lagi di **Data induk** bila masih beroperasi         |
-| Permintaan ini sudah selesai                                       | Permintaan sudah terpenuhi atau dibatalkan. Muat ulang halaman                                         |
-| Masih ada pengiriman berjalan untuk permintaan ini                 | Permintaan tidak bisa dibatalkan selama ada kiriman yang disiapkan atau di jalan                      |
-| Ada permintaan yang sudah tidak terbuka. Muat ulang usulan.        | Tekan **Hitung ulang** di halaman Alokasi, periksa lagi, lalu setujui                                  |
-| Alokasi melebihi sisa kebutuhan permintaan #… Muat ulang usulan.   | Sama seperti di atas. Bisa juga karena jumlah yang Anda ubah lebih besar dari sisa kebutuhan          |
-| Stok … yang layak di … tidak cukup (tersedia …)                    | Stok gudang sudah terpakai atau dikunci untuk kiriman lain. Tekan **Hitung ulang**                    |
-| Tidak ada yang bisa dialokasikan                                   | Semua permintaan sudah diproses, atau stok semua gudang habis. Lihat pesan "Masih kurang"             |
+| Pesan                                                            | Artinya dan yang dilakukan                                                                         |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Barang yang sama tidak boleh ditulis dua kali                    | Satukan jumlahnya dalam satu baris. Pengecualian: bantuan masuk dengan tanggal kedaluwarsa berbeda |
+| Permintaan hanya bisa dibuat untuk posko yang masih aktif        | Posko sudah ditutup. Minta koordinator membukanya lagi di **Data induk** bila masih beroperasi     |
+| Permintaan ini sudah selesai                                     | Permintaan sudah terpenuhi atau dibatalkan. Muat ulang halaman                                     |
+| Masih ada pengiriman berjalan untuk permintaan ini               | Permintaan tidak bisa dibatalkan selama ada kiriman yang disiapkan atau di jalan                   |
+| Ada permintaan yang sudah tidak terbuka. Muat ulang usulan.      | Tekan **Hitung ulang** di halaman Alokasi, periksa lagi, lalu setujui                              |
+| Alokasi melebihi sisa kebutuhan permintaan #… Muat ulang usulan. | Sama seperti di atas. Bisa juga karena jumlah yang Anda ubah lebih besar dari sisa kebutuhan       |
+| Stok … yang layak di … tidak cukup (tersedia …)                  | Stok gudang sudah terpakai atau dikunci untuk kiriman lain. Tekan **Hitung ulang**                 |
+| Tidak ada yang bisa dialokasikan                                 | Semua permintaan sudah diproses, atau stok semua gudang habis. Lihat pesan "Masih kurang"          |
 
 ## Stok
 
-| Pesan                                                    | Artinya dan yang dilakukan                                                                                 |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| … wajib diisi tanggal kedaluwarsanya                     | Barang ini punya tanggal kedaluwarsa. Isi tanggal dari kemasan                                            |
-| … tidak memakai tanggal kedaluwarsa                      | Barang ini tidak dicatat per tanggal. Kosongkan tanggalnya                                                |
-| … sudah kedaluwarsa dan tidak boleh diterima             | Barang dengan tanggal hari ini atau sebelumnya tidak bisa masuk gudang. Pisahkan dan musnahkan di luar sistem |
-| Lokasi harus berupa gudang yang masih aktif              | Gudang sudah ditutup. Pilih gudang lain atau minta koordinator membukanya lagi                           |
-| Lokasi ini sudah ditutup                                 | Lokasi sudah ditutup koordinator, jadi tidak bisa diubah stoknya                                          |
-| Hasil hitung sama dengan saldo tercatat                  | Tidak ada selisih, jadi tidak ada yang perlu dicatat                                                      |
-| Hanya … yang bisa dimusnahkan…                           | Sebagian barang dikunci untuk kiriman yang belum berangkat. Minta koordinator membatalkan kiriman itu dulu |
-| Stok … yang layak di … tidak cukup (tersedia …)          | Saat membagikan: stok yang belum kedaluwarsa tidak cukup. Saat hitung fisik atau pemusnahan: sebagian barang dikunci untuk kiriman |
+| Pesan                                           | Artinya dan yang dilakukan                                                                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| … wajib diisi tanggal kedaluwarsanya            | Barang ini punya tanggal kedaluwarsa. Isi tanggal dari kemasan                                                                     |
+| … tidak memakai tanggal kedaluwarsa             | Barang ini tidak dicatat per tanggal. Kosongkan tanggalnya                                                                         |
+| … sudah kedaluwarsa dan tidak boleh diterima    | Barang dengan tanggal hari ini atau sebelumnya tidak bisa masuk gudang. Pisahkan dan musnahkan di luar sistem                      |
+| Lokasi harus berupa gudang yang masih aktif     | Gudang sudah ditutup. Pilih gudang lain atau minta koordinator membukanya lagi                                                     |
+| Lokasi ini sudah ditutup                        | Lokasi sudah ditutup koordinator, jadi tidak bisa diubah stoknya                                                                   |
+| Hasil hitung sama dengan saldo tercatat         | Tidak ada selisih, jadi tidak ada yang perlu dicatat                                                                               |
+| Hanya … yang bisa dimusnahkan…                  | Sebagian barang dikunci untuk kiriman yang belum berangkat. Minta koordinator membatalkan kiriman itu dulu                         |
+| Stok … yang layak di … tidak cukup (tersedia …) | Saat membagikan: stok yang belum kedaluwarsa tidak cukup. Saat hitung fisik atau pemusnahan: sebagian barang dikunci untuk kiriman |
 
 ### Angka stok di sistem berbeda dengan di rak
 
@@ -82,15 +82,15 @@ Penyebab yang sering terjadi:
 
 ## Pengiriman
 
-| Pesan                                                                    | Artinya dan yang dilakukan                                                                                         |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Pengiriman #… sudah berstatus …                                          | Orang lain sudah memberangkatkan, menerima, atau membatalkannya. Muat ulang halaman                               |
-| Ada barang yang sudah kedaluwarsa. Minta koordinator membatalkannya.     | Barang di kiriman ini lewat tanggal sejak disetujui. Koordinator membatalkan, gudang memusnahkan, lalu alokasi ulang |
-| Yang memberangkatkan barang tidak boleh mengonfirmasi penerimaannya      | Disengaja, supaya serah terima disaksikan dua orang. Penerimaan dikonfirmasi oleh petugas posko atau koordinator lain |
-| Jelaskan selisih barang di catatan                                       | Ada barang yang diterima kurang dari yang dikirim. Tulis alasannya di Catatan                                      |
-| Jumlah diterima tidak boleh melebihi yang dikirim                        | Hitung ulang. Kalau benar-benar lebih, terima sesuai yang dikirim, lalu catat kelebihannya lewat hitung fisik dengan alasan jelas |
-| Isi jumlah diterima untuk setiap barang yang dikirim                     | Setiap barang harus diisi, termasuk yang tidak sampai (isi 0)                                                       |
-| Lokasi ini bukan tanggung jawab Anda                                     | Kiriman ini milik gudang atau posko lain. Periksa nama lokasi di pojok kanan atas                                  |
+| Pesan                                                                | Artinya dan yang dilakukan                                                                                                        |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Pengiriman #… sudah berstatus …                                      | Orang lain sudah memberangkatkan, menerima, atau membatalkannya. Muat ulang halaman                                               |
+| Ada barang yang sudah kedaluwarsa. Minta koordinator membatalkannya. | Barang di kiriman ini lewat tanggal sejak disetujui. Koordinator membatalkan, gudang memusnahkan, lalu alokasi ulang              |
+| Yang memberangkatkan barang tidak boleh mengonfirmasi penerimaannya  | Disengaja, supaya serah terima disaksikan dua orang. Penerimaan dikonfirmasi oleh petugas posko atau koordinator lain             |
+| Jelaskan selisih barang di catatan                                   | Ada barang yang diterima kurang dari yang dikirim. Tulis alasannya di Catatan                                                     |
+| Jumlah diterima tidak boleh melebihi yang dikirim                    | Hitung ulang. Kalau benar-benar lebih, terima sesuai yang dikirim, lalu catat kelebihannya lewat hitung fisik dengan alasan jelas |
+| Isi jumlah diterima untuk setiap barang yang dikirim                 | Setiap barang harus diisi, termasuk yang tidak sampai (isi 0)                                                                     |
+| Lokasi ini bukan tanggung jawab Anda                                 | Kiriman ini milik gudang atau posko lain. Periksa nama lokasi di pojok kanan atas                                                 |
 
 ### Kiriman tidak sampai sama sekali
 
@@ -100,27 +100,27 @@ Penyebab yang sering terjadi:
 
 ## Data induk dan akun
 
-| Pesan                                                              | Artinya dan yang dilakukan                                                                    |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Masih ada stok tercatat di lokasi ini                              | Lokasi belum bisa ditutup. Pindahkan, bagikan, atau musnahkan stoknya dulu                   |
-| Masih ada permintaan terbuka dari lokasi ini                       | Selesaikan atau batalkan permintaannya dulu                                                   |
-| Masih ada pengiriman berjalan di lokasi ini                        | Tunggu kirimannya diterima, atau batalkan yang belum berangkat                               |
-| Satuan dan pencatatan kedaluwarsa tidak bisa diubah setelah dipakai | Buat barang baru dengan satuan yang benar                                                    |
-| Kelompok rentan tidak boleh melebihi jumlah pengungsi              | Periksa kedua angka                                                                           |
-| Petugas gudang dan posko wajib punya lokasi; peran lain tidak      | Pilih lokasi tugas untuk petugas, dan tidak untuk admin atau koordinator                     |
-| Jenis lokasi tidak sesuai peran                                    | Petugas gudang harus di gudang, petugas posko harus di posko                                  |
-| Gunakan 3–50 huruf kecil, angka, titik, atau strip                 | Nama pengguna tidak boleh berisi spasi atau tanda lain                                       |
-| Anda tidak bisa menonaktifkan akun sendiri                         | Minta admin lain                                                                              |
-| Ganti kata sandi sendiri lewat halaman Akun                        | Reset sandi hanya untuk akun orang lain                                                       |
+| Pesan                                                               | Artinya dan yang dilakukan                                                 |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Masih ada stok tercatat di lokasi ini                               | Lokasi belum bisa ditutup. Pindahkan, bagikan, atau musnahkan stoknya dulu |
+| Masih ada permintaan terbuka dari lokasi ini                        | Selesaikan atau batalkan permintaannya dulu                                |
+| Masih ada pengiriman berjalan di lokasi ini                         | Tunggu kirimannya diterima, atau batalkan yang belum berangkat             |
+| Satuan dan pencatatan kedaluwarsa tidak bisa diubah setelah dipakai | Buat barang baru dengan satuan yang benar                                  |
+| Kelompok rentan tidak boleh melebihi jumlah pengungsi               | Periksa kedua angka                                                        |
+| Petugas gudang dan posko wajib punya lokasi; peran lain tidak       | Pilih lokasi tugas untuk petugas, dan tidak untuk admin atau koordinator   |
+| Jenis lokasi tidak sesuai peran                                     | Petugas gudang harus di gudang, petugas posko harus di posko               |
+| Gunakan 3–50 huruf kecil, angka, titik, atau strip                  | Nama pengguna tidak boleh berisi spasi atau tanda lain                     |
+| Anda tidak bisa menonaktifkan akun sendiri                          | Minta admin lain                                                           |
+| Ganti kata sandi sendiri lewat halaman Akun                         | Reset sandi hanya untuk akun orang lain                                    |
 
 ## Pesan umum
 
-| Pesan                                   | Artinya dan yang dilakukan                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Anda tidak berwenang melakukan ini      | Peran Anda tidak boleh melakukan pekerjaan ini. Lihat [peran dan hak akses](README.md#peran-dan-hak-akses) |
-| … tidak ditemukan                       | Data sudah tidak ada atau nomornya salah. Muat ulang halaman                                        |
-| Angka terlalu besar                     | Periksa apakah ada angka nol yang berlebih                                                          |
-| Origin tidak diizinkan                  | Aplikasi dibuka dari alamat yang berbeda dengan pengaturan server. Buka dari alamat resmi. Kalau Anda pemasang server, periksa `APP_ORIGIN` |
+| Pesan                              | Artinya dan yang dilakukan                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anda tidak berwenang melakukan ini | Peran Anda tidak boleh melakukan pekerjaan ini. Lihat [peran dan hak akses](README.md#peran-dan-hak-akses)                                  |
+| … tidak ditemukan                  | Data sudah tidak ada atau nomornya salah. Muat ulang halaman                                                                                |
+| Angka terlalu besar                | Periksa apakah ada angka nol yang berlebih                                                                                                  |
+| Origin tidak diizinkan             | Aplikasi dibuka dari alamat yang berbeda dengan pengaturan server. Buka dari alamat resmi. Kalau Anda pemasang server, periksa `APP_ORIGIN` |
 
 ## Masalah lain
 

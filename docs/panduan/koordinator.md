@@ -22,26 +22,28 @@ Untuk koordinator logistik di pusat. Anda melihat semua gudang dan posko, memutu
 
 Halaman pertama setelah masuk, berjudul **Ringkasan seluruh lokasi**.
 
+![Ringkasan seluruh lokasi: angka permintaan dan kiriman, daftar Perlu tindakan, dan tabel ketahanan stok per posko](gambar/koordinator-ringkasan.png)
+
 **Angka ringkas:** permintaan terbuka, kiriman menunggu berangkat, kiriman di jalan, dan kiriman yang tiba dengan selisih.
 
 **Perlu tindakan** untuk koordinator:
 
-| Tanda                 | Artinya                                                                        |
-| --------------------- | ------------------------------------------------------------------------------ |
-| Kritis / Alokasikan   | Ada permintaan yang belum sepenuhnya dialokasikan. **Kritis** bila ada yang berurgensi kritis |
-| Terlambat             | Kiriman belum berangkat lebih dari 24 jam setelah disetujui, atau belum dikonfirmasi tiba lebih dari 48 jam setelah berangkat |
-| Kedaluwarsa           | Ada stok kedaluwarsa di suatu lokasi yang harus dipisahkan dan dimusnahkan     |
-| Segera salurkan       | Ada stok yang kedaluwarsa dalam 30 hari. Prioritaskan untuk dikirim            |
+| Tanda               | Artinya                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Kritis / Alokasikan | Ada permintaan yang belum sepenuhnya dialokasikan. **Kritis** bila ada yang berurgensi kritis                                 |
+| Terlambat           | Kiriman belum berangkat lebih dari 24 jam setelah disetujui, atau belum dikonfirmasi tiba lebih dari 48 jam setelah berangkat |
+| Kedaluwarsa         | Ada stok kedaluwarsa di suatu lokasi yang harus dipisahkan dan dimusnahkan                                                    |
+| Segera salurkan     | Ada stok yang kedaluwarsa dalam 30 hari. Prioritaskan untuk dikirim                                                           |
 
 Daftar menampilkan 8 baris teratas. Sisanya ditulis sebagai "dan … lainnya".
 
 **Ketahanan stok** menunjukkan, untuk setiap posko, berapa hari stok di tangan cukup untuk pengungsinya, per barang kebutuhan harian. Posko paling genting ada di atas. Kiriman yang belum tiba dan barang kedaluwarsa tidak dihitung.
 
-| Tanda   | Ketahanan       |
-| ------- | --------------- |
+| Tanda   | Ketahanan          |
+| ------- | ------------------ |
 | Genting | kurang dari 1 hari |
-| Menipis | 1 sampai 3 hari |
-| Aman    | 3 hari atau lebih |
+| Menipis | 1 sampai 3 hari    |
+| Aman    | 3 hari atau lebih  |
 
 Ketahanan stok hanya dihitung untuk barang yang punya angka **kebutuhan per orang per hari** di data induk, dan untuk posko yang jumlah pengungsinya sudah diisi.
 
@@ -51,15 +53,17 @@ Halaman **Alokasi** mengusulkan pembagian stok gudang untuk semua permintaan yan
 
 ### Cara membaca usulan
 
+![Tabel usulan alokasi dengan tujuan, barang, gudang asal dan jaraknya, skor prioritas beserta rinciannya, dan jumlah yang bisa diubah](gambar/koordinator-alokasi.png)
+
 Setiap baris berarti: kirim **Jumlah** barang dari gudang **Dari** ke posko **Tujuan** untuk permintaan tertentu.
 
 Kolom **Prioritas** menunjukkan skor 5 sampai 100 dan rinciannya:
 
-| Bagian  | Nilai     | Dihitung dari                                                                       |
-| ------- | --------- | ----------------------------------------------------------------------------------- |
-| urgensi | 5, 20, 40 | Urgensi permintaan: rendah, sedang, kritis                                          |
+| Bagian  | Nilai     | Dihitung dari                                                                                                                |
+| ------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| urgensi | 5, 20, 40 | Urgensi permintaan: rendah, sedang, kritis                                                                                   |
 | kurang  | 0 – 40    | Seberapa jauh ketahanan stok posko di bawah 3 hari. Stok kosong mendapat 40. Barang tanpa angka kebutuhan harian mendapat 20 |
-| rentan  | 0 – 20    | Porsi kelompok rentan dari jumlah pengungsi posko                                   |
+| rentan  | 0 – 20    | Porsi kelompok rentan dari jumlah pengungsi posko                                                                            |
 
 Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu, dihitung dengan jarak garis lurus.
 
@@ -94,12 +98,12 @@ Permintaan bisa dibatalkan selama belum ada barang yang diproses. Kalau sebagian
 
 Halaman **Pengiriman** menampilkan semua kiriman. Yang masih berjalan di atas, yang selesai di bawah judul **Selesai**.
 
-| Status     | Artinya                                                          |
-| ---------- | ---------------------------------------------------------------- |
-| Disiapkan  | Sudah disetujui, stok dikunci, menunggu diberangkatkan gudang    |
-| Di jalan   | Sudah berangkat, stok sudah keluar dari gudang                   |
-| Diterima   | Posko sudah menghitung dan mengonfirmasi                         |
-| Dibatalkan | Dibatalkan sebelum berangkat, stok yang dikunci sudah dilepas    |
+| Status     | Artinya                                                       |
+| ---------- | ------------------------------------------------------------- |
+| Disiapkan  | Sudah disetujui, stok dikunci, menunggu diberangkatkan gudang |
+| Di jalan   | Sudah berangkat, stok sudah keluar dari gudang                |
+| Diterima   | Posko sudah menghitung dan mengonfirmasi                      |
+| Dibatalkan | Dibatalkan sebelum berangkat, stok yang dikunci sudah dilepas |
 
 ### Membatalkan kiriman
 
@@ -131,6 +135,8 @@ Koordinator bisa mencatat bantuan masuk ke gudang mana pun, hitung fisik, dan pe
 
 1. Buka **Laporan** dan pilih **Dari tanggal** dan **Sampai tanggal** (paling lama satu tahun). Bawaannya 30 hari terakhir.
 2. Ringkasan untuk periode itu tampil di bawah:
+
+   ![Halaman Laporan dengan rentang tanggal, tombol unduh CSV, angka permintaan, dan tabel arus barang](gambar/koordinator-laporan.png)
    - **Permintaan masuk** dan **Sudah terpenuhi**.
    - **Permintaan sampai tiba (median):** waktu tengah dari permintaan dibuat sampai barang diterima.
    - **Perjalanan (median):** waktu tengah dari berangkat sampai diterima.
@@ -142,6 +148,8 @@ Pergantian hari mengikuti zona waktu yang diatur saat pemasangan (WIB, WITA, ata
 ## Data induk
 
 Halaman **Data induk** dipakai untuk mengelola lokasi dan barang.
+
+![Daftar lokasi dengan jenis, jumlah pengungsi, status Aktif, dan tombol Ubah](gambar/koordinator-data-induk.png)
 
 ### Menambah lokasi
 
@@ -176,6 +184,8 @@ Tekan **Ubah** di daftar barang untuk mengubahnya. **Satuan** dan **Punya tangga
 Halaman **Audit** mencatat setiap perubahan di sistem: siapa, kapan, apa, dan rinciannya (tekan **Lihat**). Tekan **Muat yang lebih lama** untuk catatan sebelumnya.
 
 Setiap catatan mengunci catatan sebelumnya dengan kode hash. Tekan **Periksa keutuhan** untuk memeriksa seluruh rantai:
+
+![Halaman Jejak audit setelah Periksa keutuhan: pesan Utuh dengan hash terakhir, lalu daftar kejadian](gambar/koordinator-audit.png)
 
 - **Utuh:** tidak ada catatan yang diubah atau dihapus di tengah. Salin **hash terakhir** yang tampil dan simpan di luar sistem, misalnya di grup pesan tim atau buku catatan, bersama tanggal dan jamnya.
 - **Rantai rusak pada catatan #…:** ada yang mengubah database langsung. Jangan ubah apa pun, beri tahu penanggung jawab server, dan selidiki.

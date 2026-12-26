@@ -26,15 +26,15 @@ Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**.
 
 ## Panduan
 
-| Untuk                    | Panduan                                                          |
-| ------------------------ | ---------------------------------------------------------------- |
+| Untuk                    | Panduan                                                                |
+| ------------------------ | ---------------------------------------------------------------------- |
 | Semua pengguna           | [Mulai memakai, bekerja tanpa sinyal, istilah](docs/panduan/README.md) |
-| Petugas posko            | [Panduan petugas posko](docs/panduan/posko.md)                   |
-| Petugas gudang           | [Panduan petugas gudang](docs/panduan/gudang.md)                 |
-| Koordinator              | [Panduan koordinator](docs/panduan/koordinator.md)               |
-| Admin                    | [Panduan admin](docs/panduan/admin.md)                           |
-| Pemasang server          | [Panduan pemasangan](docs/panduan/pemasangan.md)                 |
-| Saat ada pesan penolakan | [Pemecahan masalah](docs/panduan/pemecahan-masalah.md)           |
+| Petugas posko            | [Panduan petugas posko](docs/panduan/posko.md)                         |
+| Petugas gudang           | [Panduan petugas gudang](docs/panduan/gudang.md)                       |
+| Koordinator              | [Panduan koordinator](docs/panduan/koordinator.md)                     |
+| Admin                    | [Panduan admin](docs/panduan/admin.md)                                 |
+| Pemasang server          | [Panduan pemasangan](docs/panduan/pemasangan.md)                       |
+| Saat ada pesan penolakan | [Pemecahan masalah](docs/panduan/pemecahan-masalah.md)                 |
 
 ## Coba di komputer sendiri
 

@@ -24,16 +24,18 @@ Untuk petugas di gudang bantuan. Anda bertugas mencatat bantuan yang masuk, meny
 
 Halaman pertama setelah masuk. Isinya angka kiriman yang menunggu berangkat, di jalan, dan yang tiba dengan selisih, ditambah daftar **Perlu tindakan**:
 
-| Tanda           | Artinya                                                              | Yang dilakukan                                     |
-| --------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
-| Siapkan         | Ada kiriman yang sudah disetujui dan menunggu diberangkatkan         | Siapkan barangnya dan berangkatkan                 |
-| Terlambat       | Kiriman belum berangkat lebih dari 24 jam, atau belum dikonfirmasi tiba lebih dari 48 jam setelah berangkat | Berangkatkan, atau hubungi sopir dan posko |
-| Kedaluwarsa     | Ada stok yang sudah lewat tanggal                                    | Pisahkan, lalu catat pemusnahan                    |
-| Segera salurkan | Ada stok yang kedaluwarsa dalam 30 hari                              | Beri tahu koordinator supaya barang ini dikirim lebih dulu |
+| Tanda           | Artinya                                                                                                     | Yang dilakukan                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Siapkan         | Ada kiriman yang sudah disetujui dan menunggu diberangkatkan                                                | Siapkan barangnya dan berangkatkan                         |
+| Terlambat       | Kiriman belum berangkat lebih dari 24 jam, atau belum dikonfirmasi tiba lebih dari 48 jam setelah berangkat | Berangkatkan, atau hubungi sopir dan posko                 |
+| Kedaluwarsa     | Ada stok yang sudah lewat tanggal                                                                           | Pisahkan, lalu catat pemusnahan                            |
+| Segera salurkan | Ada stok yang kedaluwarsa dalam 30 hari                                                                     | Beri tahu koordinator supaya barang ini dikirim lebih dulu |
 
 ## Mencatat bantuan masuk
 
 Catat setiap bantuan begitu diturunkan dan dihitung, sebelum disusun di rak.
+
+<img src="gambar/gudang-bantuan-masuk.png" alt="Formulir Catat bantuan masuk: asal bantuan, 1000 kg beras, dan kolom tanggal kedaluwarsa" width="300">
 
 1. Buka **Stok**, bagian **Catat bantuan masuk**.
 2. Isi **Asal bantuan**: nama lembaga, donatur, atau sumber anggaran.
@@ -49,10 +51,14 @@ Barang yang sudah kedaluwarsa tidak bisa dicatat masuk. Kalau tanggal di kemasan
 
 Kiriman dibuat otomatis saat koordinator menyetujui alokasi. Barangnya sudah **dikunci** untuk posko tujuan, jadi tidak bisa dipakai untuk keperluan lain.
 
+<img src="gambar/gudang-berangkatkan.png" alt="Kartu kiriman berstatus Disiapkan dengan daftar barang, tautan Surat jalan, kolom nama sopir dan kendaraan, dan tombol Berangkatkan" width="320">
+
 1. Buka **Pengiriman**. Kiriman yang menunggu berstatus **Disiapkan**.
 2. Kartu kiriman menunjukkan posko tujuan dan daftar barang. Untuk barang yang punya tanggal kedaluwarsa, tanggalnya ditulis setelah **s.d.** Ambil barang **dengan tanggal itu**, karena sistem sudah memilih stok yang lebih dulu kedaluwarsa.
 3. Tekan **Surat jalan**, lalu **Cetak**. Surat jalan memuat nomor (**SJ-** diikuti nomor kiriman), asal, tujuan, daftar barang, dan kolom tanda tangan petugas gudang, sopir, dan penerima.
 4. Saat truk siap berangkat, isi **Nama sopir** dan **Kendaraan** (nomor polisi), lalu tekan **Berangkatkan**.
+
+![Surat jalan SJ-000002 berisi asal, tujuan, waktu berangkat, kendaraan, daftar barang dengan tanggal kedaluwarsa, dan kolom tanda tangan](gambar/surat-jalan.png)
 
 Setelah diberangkatkan:
 

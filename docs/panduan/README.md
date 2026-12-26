@@ -4,13 +4,13 @@ Siaga Logistik mencatat perjalanan bantuan dari gudang sampai ke tangan pengungs
 
 ## Pilih panduan sesuai tugas Anda
 
-| Anda bertugas sebagai                                 | Baca                                     |
-| ----------------------------------------------------- | ---------------------------------------- |
-| Petugas posko pengungsian                             | [Panduan petugas posko](posko.md)        |
-| Petugas gudang bantuan                                | [Panduan petugas gudang](gudang.md)      |
-| Koordinator logistik di pusat                         | [Panduan koordinator](koordinator.md)    |
-| Admin (mengelola akun petugas)                        | [Panduan admin](admin.md)                |
-| Pemasang dan perawat server                           | [Panduan pemasangan](pemasangan.md)      |
+| Anda bertugas sebagai                                | Baca                                      |
+| ---------------------------------------------------- | ----------------------------------------- |
+| Petugas posko pengungsian                            | [Panduan petugas posko](posko.md)         |
+| Petugas gudang bantuan                               | [Panduan petugas gudang](gudang.md)       |
+| Koordinator logistik di pusat                        | [Panduan koordinator](koordinator.md)     |
+| Admin (mengelola akun petugas)                       | [Panduan admin](admin.md)                 |
+| Pemasang dan perawat server                          | [Panduan pemasangan](pemasangan.md)       |
 | Siapa saja yang menemui pesan penolakan atau masalah | [Pemecahan masalah](pemecahan-masalah.md) |
 
 Setiap panduan peran dibuka dengan ringkasan satu halaman yang bisa dicetak dan ditempel di posko atau gudang.
@@ -36,21 +36,21 @@ flowchart LR
 
 ## Peran dan hak akses
 
-| Yang bisa dilakukan                       | Posko | Gudang | Koordinator | Admin |
-| ----------------------------------------- | :---: | :----: | :---------: | :---: |
-| Mengajukan dan membatalkan permintaan     |  ✓   |        |     ✓      |  ✓   |
-| Memperbarui jumlah pengungsi              |  ✓   |        |             |       |
-| Mencatat bantuan masuk ke gudang          |       |   ✓   |     ✓      |  ✓   |
-| Menyetujui alokasi                        |       |        |     ✓      |  ✓   |
-| Memberangkatkan pengiriman                |       |   ✓   |     ✓      |  ✓   |
-| Membatalkan pengiriman sebelum berangkat  |       |        |     ✓      |  ✓   |
-| Mengonfirmasi barang diterima             |  ✓   |        |     ✓      |  ✓   |
-| Mencatat pembagian ke pengungsi           |  ✓   |        |             |       |
-| Hitung fisik dan pemusnahan               |  ✓   |   ✓   |     ✓      |  ✓   |
-| Laporan dan unduhan CSV                   |  ✓¹  |  ✓¹   |     ✓      |  ✓   |
-| Mengelola lokasi dan barang               |       |        |     ✓      |  ✓   |
-| Jejak audit                               |       |        |     ✓      |  ✓   |
-| Mengelola akun pengguna                   |       |        |             |  ✓   |
+| Yang bisa dilakukan                      | Posko | Gudang | Koordinator | Admin |
+| ---------------------------------------- | :---: | :----: | :---------: | :---: |
+| Mengajukan dan membatalkan permintaan    |   ✓   |        |      ✓      |   ✓   |
+| Memperbarui jumlah pengungsi             |   ✓   |        |             |       |
+| Mencatat bantuan masuk ke gudang         |       |   ✓    |      ✓      |   ✓   |
+| Menyetujui alokasi                       |       |        |      ✓      |   ✓   |
+| Memberangkatkan pengiriman               |       |   ✓    |      ✓      |   ✓   |
+| Membatalkan pengiriman sebelum berangkat |       |        |      ✓      |   ✓   |
+| Mengonfirmasi barang diterima            |   ✓   |        |      ✓      |   ✓   |
+| Mencatat pembagian ke pengungsi          |   ✓   |        |             |       |
+| Hitung fisik dan pemusnahan              |   ✓   |   ✓    |      ✓      |   ✓   |
+| Laporan dan unduhan CSV                  |  ✓¹   |   ✓¹   |      ✓      |   ✓   |
+| Mengelola lokasi dan barang              |       |        |      ✓      |   ✓   |
+| Jejak audit                              |       |        |      ✓      |   ✓   |
+| Mengelola akun pengguna                  |       |        |             |   ✓   |
 
 ¹ Petugas posko dan gudang hanya mendapat unduhan CSV berisi data lokasinya sendiri. Ringkasan laporan seluruh lokasi hanya untuk koordinator dan admin.
 
@@ -59,6 +59,8 @@ Petugas posko dan gudang terikat pada satu lokasi. Mereka hanya melihat dan meng
 ## Mulai memakai
 
 ### Masuk
+
+<img src="gambar/masuk.png" alt="Halaman masuk dengan kolom nama pengguna, kata sandi, dan tombol Masuk" width="300">
 
 1. Buka alamat aplikasi yang diberikan koordinator di browser HP atau komputer.
 2. Isi **Nama pengguna** dan **Kata sandi**, lalu tekan **Masuk**.
@@ -104,17 +106,17 @@ Pekerjaan yang perlu sinyal: menyetujui alokasi, membatalkan permintaan atau pen
 
 ## Istilah
 
-| Istilah               | Artinya                                                                                                    |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Di tangan             | Jumlah barang yang tercatat ada di lokasi itu                                                              |
-| Dikunci               | Bagian dari stok gudang yang sudah dijanjikan untuk pengiriman yang disetujui, tetapi belum berangkat      |
-| Akan tiba             | Barang yang sedang dalam perjalanan ke posko                                                               |
-| Ketahanan stok        | Berapa hari stok di tangan cukup untuk jumlah pengungsi saat ini. Kiriman yang belum tiba tidak dihitung |
+| Istilah                | Artinya                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- |
+| Di tangan              | Jumlah barang yang tercatat ada di lokasi itu                                                            |
+| Dikunci                | Bagian dari stok gudang yang sudah dijanjikan untuk pengiriman yang disetujui, tetapi belum berangkat    |
+| Akan tiba              | Barang yang sedang dalam perjalanan ke posko                                                             |
+| Ketahanan stok         | Berapa hari stok di tangan cukup untuk jumlah pengungsi saat ini. Kiriman yang belum tiba tidak dihitung |
 | Genting, Menipis, Aman | Ketahanan stok kurang dari 1 hari, kurang dari 3 hari, dan 3 hari atau lebih                             |
-| Segera salurkan       | Barang akan kedaluwarsa dalam 30 hari                                                                      |
-| Kedaluwarsa           | Tanggal kedaluwarsanya hari ini atau sudah lewat. Barang ini tidak bisa dikirim atau dibagikan            |
-| Selisih               | Barang yang dikirim tetapi tidak sampai, atau rusak saat tiba                                              |
-| Surat jalan           | Dokumen yang dibawa sopir. Setelah barang diterima, dokumen yang sama menjadi berita acara serah terima    |
+| Segera salurkan        | Barang akan kedaluwarsa dalam 30 hari                                                                    |
+| Kedaluwarsa            | Tanggal kedaluwarsanya hari ini atau sudah lewat. Barang ini tidak bisa dikirim atau dibagikan           |
+| Selisih                | Barang yang dikirim tetapi tidak sampai, atau rusak saat tiba                                            |
+| Surat jalan            | Dokumen yang dibawa sopir. Setelah barang diterima, dokumen yang sama menjadi berita acara serah terima  |
 
 ## Aturan yang dijaga sistem
 
@@ -125,3 +127,7 @@ Aturan ini berlaku untuk semua orang, termasuk admin, karena dijaga langsung ole
 - Barang kedaluwarsa tidak bisa diterima masuk gudang, dikirim, atau dibagikan.
 - Orang yang memberangkatkan pengiriman tidak boleh mengonfirmasi penerimaannya.
 - Riwayat stok tidak bisa diubah atau dihapus. Kesalahan dibetulkan dengan catatan baru, misalnya lewat hitung fisik.
+
+## Tentang gambar di panduan
+
+Semua gambar memakai data contoh fiktif. Gambar dibuat ulang dengan `node scripts/gambar-panduan.mjs` terhadap aplikasi yang baru diisi `seed-demo`. Skrip itu mengubah data, jadi jangan dijalankan terhadap data sungguhan.
