@@ -44,7 +44,12 @@ Pembangunan pertama makan beberapa menit karena mengunduh image dan memasang dep
 
 **HTTPS wajib, bukan pilihan.** Tanpa HTTPS, browser tidak mengizinkan mode tanpa sinyal dan pemasangan di layar utama, kecuali dibuka dari `localhost`. Kata sandi juga terkirim tanpa enkripsi.
 
-Spesifikasi server minimum belum diukur. Sebagai gambaran, uji beban dengan 10.000 permintaan dan 300.000 pergerakan stok tetap menampilkan halaman utama dalam sekitar 0,1 detik di mesin uji. Uji dengan banyak pengguna sekaligus belum dilakukan.
+Spesifikasi server minimum belum diukur. Sebagai gambaran, di sebuah laptop dengan 8 inti:
+
+- Data berisi 10.000 permintaan dan 300.000 pergerakan stok tetap menampilkan halaman utama dalam sekitar 0,1 detik.
+- 53 pengguna yang bekerja bersamaan tanpa jeda (141 permintaan per detik, kira-kira setara beban 700 petugas yang membuka aplikasi) dilayani tanpa galat. Median waktu membaca data 0,12 detik, dan setelahnya semua angka stok tetap benar.
+
+Ulangi uji ini dengan `scripts/uji-beban.mjs` di server Anda sendiri. Lihat [uji beban dan keamanan](#uji-beban-dan-keamanan).
 
 ### 1. Ambil kode dan atur `.env`
 
@@ -200,3 +205,33 @@ Untuk operasi baru di tempat lain, buat pemasangan baru dengan database kosong.
 - Batasi siapa yang bisa masuk ke server lewat SSH. Siapa pun yang punya akses ke server bisa mengubah database secara langsung, dan hanya hash audit yang disimpan di luar sistem yang bisa membuktikannya.
 - Jangan simpan `.env` atau berkas cadangan di Git.
 - Laporkan celah keamanan lewat jalur di [SECURITY.md](../../SECURITY.md).
+
+### Batas permintaan
+
+Aplikasi menahan permintaan yang berlebihan dan menjawab **"Terlalu banyak percobaan"**:
+
+| Batas                                              | Untuk                                                                                  |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 10 kali masuk per menit, per akun dan per alamat   | Menghentikan tebakan kata sandi dari satu perangkat tanpa mengunci rekan satu jaringan |
+| 30 kali masuk per 15 menit, per akun               | Menahan penyerang yang berganti-ganti alamat                                           |
+| 600 permintaan per menit, per perangkat yang masuk | Perangkat yang berulah tidak menghabiskan jatah orang lain                             |
+| 10.000 permintaan per menit, per alamat            | Batas atas penyalahgunaan. Satu kantor atau proxy bisa membawa ratusan petugas         |
+
+Aplikasi yang terbuka menyegarkan data sekitar 12 kali semenit, jadi batas-batas ini jauh di atas pemakaian wajar. Batas dihitung per proses aplikasi dan diatur ulang saat aplikasi dinyalakan ulang.
+
+## Uji beban dan keamanan
+
+Dua skrip menguji pemasangan dari luar. Keduanya **mengubah data dan sengaja memicu pemblokiran**, jadi jalankan hanya di pemasangan percobaan yang diisi `seed-demo`, jangan pernah di server sungguhan.
+
+```sh
+docker compose down -v                      # hanya di pemasangan percobaan: menghapus semua data
+TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16 docker compose up -d --wait
+docker compose exec app node dist/cli.js seed-demo
+node scripts/uji-beban.mjs http://localhost:3000 60 40 10
+node scripts/uji-keamanan.mjs http://localhost:3000
+```
+
+- `uji-beban.mjs` membuat posko, gudang, dan akun uji, menjalankan semuanya bersamaan, mengirim sebagian catatan dua kali seperti saat sinyal putus, lalu memeriksa bahwa stok, kiriman, dan jejak audit tetap benar.
+- `uji-keamanan.mjs` mencoba sekitar 60 cara serangan yang umum, di antaranya masuk tanpa akun, menebak kata sandi, injeksi SQL, mengakses lokasi lain, permintaan dari situs lain, rumus Excel jahat, dan membaca berkas server.
+
+`TRUSTED_PROXIES` di sini membuat alamat palsu dari skrip dipercaya, supaya setiap pengguna uji punya alamatnya sendiri. Jangan pakai rentang selebar itu di server sungguhan.

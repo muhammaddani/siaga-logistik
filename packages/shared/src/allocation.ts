@@ -8,6 +8,12 @@
 export const URGENCIES = ['RENDAH', 'SEDANG', 'KRITIS'] as const;
 export type Urgency = (typeof URGENCIES)[number];
 
+/**
+ * Baris alokasi terbanyak dalam satu persetujuan. Menjaga satu transaksi tetap singkat;
+ * usulan yang lebih panjang disetujui bertahap oleh aplikasi web.
+ */
+export const APPROVE_BATCH = 500;
+
 /** Target ketahanan stok. Posko dengan stok di atas ini tidak mendapat poin kekurangan. */
 export const TARGET_COVERAGE_DAYS = 3;
 

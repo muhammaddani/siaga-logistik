@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { URGENCIES } from './allocation.ts';
+import { APPROVE_BATCH, URGENCIES } from './allocation.ts';
 
 /** Kontrak API. Dipakai server untuk validasi dan web untuk tipe data. */
 
@@ -227,7 +227,7 @@ export const ApprovePlanInput = z.object({
   lines: z
     .array(z.object({ requestId: id, warehouseId: id, itemId: id, quantity }))
     .min(1)
-    .max(500)
+    .max(APPROVE_BATCH)
     .refine((lines) => new Set(lines.map(allocationKey)).size === lines.length, UNIQUE_ITEMS),
 });
 

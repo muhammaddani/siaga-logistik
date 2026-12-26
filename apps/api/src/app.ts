@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import compress from '@fastify/compress';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
@@ -12,7 +13,9 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import type { Config } from './config.ts';
+import { SESSION_COOKIE } from './lib/auth.ts';
 import type { Pool } from './lib/db.ts';
 import { AppError, forbidden, tooMany } from './lib/errors.ts';
 import { allocationRoutes } from './modules/allocation.ts';
@@ -30,6 +33,9 @@ const PG_ERRORS: Record<string, [status: number, code: string, message: string]>
   '23505': [409, 'KONFLIK', 'Data dengan nama atau kode itu sudah ada'],
   '22003': [422, 'TIDAK_VALID', 'Angka terlalu besar'],
 };
+
+// Pesan validasi dibaca petugas lapangan, jadi pakai bahasa Indonesia.
+z.config(z.locales.id());
 
 export async function buildApp(config: Config, pool: Pool) {
   const app = Fastify({
@@ -78,7 +84,24 @@ export async function buildApp(config: Config, pool: Pool) {
   // Penting di jaringan lemah: daftar stok besar menyusut lebih dari 90%.
   await app.register(compress, { encodings: ['br', 'gzip'] });
   await app.register(cookie);
-  await app.register(rateLimit, { max: 1000, timeWindow: '1 minute' });
+  // Per alamat hanya batas atas penyalahgunaan: satu kantor atau proxy tanpa TRUSTED_PROXIES
+  // bisa membawa ratusan petugas. Aplikasi yang terbuka menyegarkan data sekitar 12 kali semenit.
+  await app.register(rateLimit, { max: 10_000, timeWindow: '1 minute' });
+  // Jatah sebenarnya dihitung per perangkat yang masuk, sehingga satu perangkat yang berulah
+  // tidak menghabiskan jatah rekan satu jaringan.
+  const perSession = app.createRateLimit({
+    max: 600,
+    timeWindow: '1 minute',
+    keyGenerator: (request) =>
+      `sesi:${createHash('sha256')
+        .update(request.cookies[SESSION_COOKIE] ?? '')
+        .digest('base64url')}`,
+  });
+  app.addHook('onRequest', async (request) => {
+    if (!request.cookies[SESSION_COOKIE]) return;
+    const limit = await perSession(request);
+    if (!limit.isAllowed && limit.isExceeded) throw tooMany();
+  });
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',

@@ -22,12 +22,21 @@ export function authRoutes(app: App, { pool, config }: Context) {
     secure: config.cookieSecure,
   } as const;
 
-  // Per akun, bukan hanya per alamat: satu posko sering berbagi satu sambungan internet.
-  const perAccount = app.createRateLimit({
+  const accountOf = (request: { body: unknown }) =>
+    (request.body as { username: string }).username.toLowerCase();
+  // Per akun dan alamat: tebakan dari satu perangkat cepat dihentikan, tanpa mengunci rekan
+  // satu jaringan, karena satu posko sering berbagi satu sambungan internet.
+  const perDevice = app.createRateLimit({
     max: 10,
     timeWindow: '1 minute',
-    keyGenerator: (request) =>
-      `login:${request.ip}:${(request.body as { username: string }).username.toLowerCase()}`,
+    keyGenerator: (request) => `login:${request.ip}:${accountOf(request)}`,
+  });
+  // Per akun dari alamat mana pun: penyerang yang berganti-ganti alamat tetap dibatasi.
+  // Cukup longgar agar pemilik akun yang salah ketik tidak ikut terkunci lama.
+  const perAccount = app.createRateLimit({
+    max: 30,
+    timeWindow: '15 minutes',
+    keyGenerator: (request) => `login-akun:${accountOf(request)}`,
   });
 
   app.post(
@@ -37,8 +46,9 @@ export function authRoutes(app: App, { pool, config }: Context) {
       config: { rateLimit: { max: 100, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
-      const limit = await perAccount(request);
-      if (!limit.isAllowed && limit.isExceeded) throw tooMany();
+      for (const limit of [await perDevice(request), await perAccount(request)]) {
+        if (!limit.isAllowed && limit.isExceeded) throw tooMany();
+      }
       const { username, password } = request.body;
       const account = await first<{ id: number; hash: string }>(
         pool,

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Location, Plan, ReportSummary, Shipment, StockRow } from '@siaga/shared';
+import { APPROVE_BATCH } from '@siaga/shared/allocation';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { first } from '../src/lib/db.ts';
 import { balance, type Client, idOf, startTestApp, type TestApp } from './helpers.ts';
@@ -219,6 +220,42 @@ describe('akun', () => {
     await expect(t.login('posko.anggrek')).resolves.toBeDefined();
   });
 
+  it('tetap membatasi tebakan bila penyerang berganti-ganti alamat', async () => {
+    const created = await admin.post('/users', {
+      username: 'uji.kunci',
+      name: 'Uji Kunci',
+      password: 'awal-rahasia-1',
+      role: 'KOORDINATOR',
+      locationId: null,
+    });
+    expect(created.statusCode).toBe(201);
+    const attempt = (n: number, password: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        remoteAddress: `10.9.${Math.floor(n / 200)}.${(n % 200) + 1}`,
+        payload: { username: 'uji.kunci', password },
+      });
+    const wrong = await Promise.all(Array.from({ length: 30 }, (_, n) => attempt(n, 'salah')));
+    expect(wrong.map((r) => r.statusCode)).toEqual(Array(30).fill(401));
+    // Dari alamat baru dan dengan kata sandi yang benar pun tetap ditahan.
+    expect((await attempt(99, 'awal-rahasia-1')).statusCode).toBe(429);
+    expect((await attempt(98, 'salah')).json().message).toBe(
+      'Terlalu banyak percobaan. Coba lagi sebentar.',
+    );
+    await expect(t.login('posko.anggrek')).resolves.toBeDefined();
+  });
+
+  it('satu perangkat yang berulah tidak menghabiskan jatah rekan satu jaringan', async () => {
+    const noisy = await t.login('posko.anggrek');
+    const codes = await Promise.all(Array.from({ length: 601 }, () => noisy.get('/auth/me')));
+    const limited = codes.filter((r) => r.statusCode === 429).length;
+    expect(limited).toBe(1);
+    expect(codes.filter((r) => r.statusCode === 200)).toHaveLength(600);
+    // Rekan dari alamat yang sama (semua permintaan tes datang dari 127.0.0.1) tetap dilayani.
+    expect((await koordinator.get('/auth/me')).statusCode).toBe(200);
+  });
+
   it('kata sandi buatan admin wajib diganti sebelum bekerja', async () => {
     const id = await idOf(t.pool, 'users', 'Petugas Posko Kenanga');
     const old = await t.login('posko.kenanga');
@@ -392,5 +429,19 @@ describe('matriks hak akses', () => {
         expect([username, route, response?.statusCode]).toEqual([username, route, 403]);
       }
     }
+  });
+});
+
+describe('validasi', () => {
+  it('pesan kesalahan berbahasa Indonesia dan batas satu persetujuan alokasi', async () => {
+    const lines = Array.from({ length: APPROVE_BATCH + 1 }, (_, i) => ({
+      requestId: i + 1,
+      warehouseId: padang,
+      itemId: 1,
+      quantity: 1,
+    }));
+    const response = await koordinator.post('/allocation/approve', { lines });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().message).toMatch(/^lines: Terlalu besar/);
   });
 });

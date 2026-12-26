@@ -74,7 +74,7 @@ Di bawah tabel, sistem menulis barang apa yang **masih kurang** karena stok semu
 1. Tekan **Hitung ulang** supaya usulan memakai data terbaru. Usulan tidak berubah sendiri selama Anda menimbang.
 2. Periksa setiap baris. Ubah **Jumlah** kalau Anda tahu keadaan yang tidak terbaca data, misalnya jalan ke posko tertentu terputus atau posko lain sudah mendapat bantuan langsung dari donatur.
 3. Isi **0** untuk melewati baris.
-4. Tekan **Setujui dan kunci stok**.
+4. Tekan **Setujui dan kunci stok**. Usulan yang panjang disetujui bertahap, 500 baris sekali kirim, dan tombolnya menunjukkan kemajuannya. Kalau satu tahap gagal, tahap sebelumnya tetap tersimpan dan pesannya menyebut berapa baris yang sudah disetujui. Tekan **Hitung ulang**, lalu setujui sisanya.
 
 Setelah disetujui:
 

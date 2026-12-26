@@ -81,11 +81,12 @@ pnpm db:seed      # migrasi dan data contoh
 pnpm dev          # web di http://localhost:5173, API di :3000
 ```
 
-| Perintah                      | Isi                                                                                                               |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`                   | Tes unit, tes sifat (property-based), dan tes API terhadap PostgreSQL sungguhan. **Menghapus isi `siaga_test`**   |
-| `pnpm build && pnpm test:e2e` | Alur penuh di browser, mode tanpa sinyal, dan pemeriksaan otomatis WCAG 2.2 AA. Perlu database kosong `siaga_e2e` |
-| `pnpm lint`, `pnpm typecheck` | Gaya kode dan tipe                                                                                                |
+| Perintah                                                      | Isi                                                                                                                                                       |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                                                   | Tes unit, tes sifat (property-based), dan tes API terhadap PostgreSQL sungguhan. **Menghapus isi `siaga_test`**                                           |
+| `pnpm build && pnpm test:e2e`                                 | Alur penuh di browser, mode tanpa sinyal, dan pemeriksaan otomatis WCAG 2.2 AA. Perlu database kosong `siaga_e2e`                                         |
+| `node scripts/uji-beban.mjs`, `node scripts/uji-keamanan.mjs` | Banyak pengguna sekaligus dan serangan umum, terhadap pemasangan percobaan. Lihat [panduan pemasangan](docs/panduan/pemasangan.md#uji-beban-dan-keamanan) |
+| `pnpm lint`, `pnpm typecheck`                                 | Gaya kode dan tipe                                                                                                                                        |
 
 ```
 apps/api         API Fastify, migrasi SQL, dan CLI

@@ -11,6 +11,9 @@ RUN pnpm build && pnpm --filter @siaga/api deploy --prod --legacy /out
 
 FROM node:22-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIR=/app/web
+# Kata sandi diolah scrypt (sekitar 32 MiB dan 0,4 detik masing-masing) di kumpulan jalur Node.js,
+# yang bawaannya hanya 4. Tanpa ini, banyak petugas yang masuk bersamaan harus antre lama.
+ENV UV_THREADPOOL_SIZE=8
 WORKDIR /app
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /out/package.json ./

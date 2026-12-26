@@ -1,12 +1,27 @@
 import type { Plan } from '@siaga/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatNumber } from '../components/format.ts';
-import { Empty, Outcome, Page, Scroll, useCommand } from '../components/ui.tsx';
-import { queries, useNames } from '../lib/store.ts';
+import { Empty, Page, Scroll } from '../components/ui.tsx';
+import { type Approval, approveInBatches } from '../lib/approve.ts';
+import { queries, runCommand, useMe, useNames } from '../lib/store.ts';
 
 type Line = Plan['lines'][number];
 const keyOf = (l: Line) => `${l.requestId}:${l.warehouseId}:${l.itemId}`;
+
+function useApproval() {
+  const me = useMe();
+  const [progress, setProgress] = useState<[number, number] | null>(null);
+  const mutation = useMutation({
+    mutationFn: (lines: Approval[]) =>
+      approveInBatches(
+        lines,
+        (batch) => runCommand(me.id, { path: '/allocation/approve', body: { lines: batch } }),
+        (done, total) => setProgress([done, total]),
+      ).finally(() => setProgress(null)),
+  });
+  return { ...mutation, progress };
+}
 
 export function AllocationPage() {
   // Tidak diperbarui otomatis: angka tidak boleh berubah saat koordinator sedang menimbang.
@@ -22,7 +37,7 @@ export function AllocationPage() {
   });
   const [edits, setEdits] = useState<Record<string, number>>({});
   const names = useNames();
-  const approve = useCommand();
+  const approve = useApproval();
   const lines = plan?.lines ?? [];
   const quantity = (l: Line) => edits[keyOf(l)] ?? l.quantity;
   const chosen = lines.filter((l) => quantity(l) > 0);
@@ -105,29 +120,35 @@ export function AllocationPage() {
             .
           </p>
         )}
-        <Outcome command={approve} success="Alokasi disetujui. Pengiriman sudah masuk ke gudang." />
+        {approve.error && (
+          <p className="outcome critical" role="alert">
+            {approve.error.message}
+          </p>
+        )}
+        {approve.isSuccess && (
+          <p className="outcome good" role="status">
+            Alokasi disetujui: {formatNumber(approve.data)} baris. Pengiriman sudah masuk ke gudang.
+          </p>
+        )}
         <div className="actions">
           <button
             type="button"
             disabled={!valid || approve.isPending || isFetching}
             onClick={() =>
               approve.mutate(
-                {
-                  path: '/allocation/approve',
-                  body: {
-                    lines: chosen.map((l) => ({
-                      requestId: l.requestId,
-                      warehouseId: l.warehouseId,
-                      itemId: l.itemId,
-                      quantity: quantity(l),
-                    })),
-                  },
-                },
+                chosen.map((l) => ({
+                  requestId: l.requestId,
+                  warehouseId: l.warehouseId,
+                  itemId: l.itemId,
+                  quantity: quantity(l),
+                })),
                 { onSuccess: () => setEdits({}) },
               )
             }
           >
-            Setujui dan kunci stok
+            {approve.progress
+              ? `Menyetujui ${formatNumber(approve.progress[0])} dari ${formatNumber(approve.progress[1])}…`
+              : 'Setujui dan kunci stok'}
           </button>
           <button
             type="button"
