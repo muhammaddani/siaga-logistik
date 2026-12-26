@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const databaseUrl =
@@ -19,7 +20,7 @@ export default defineConfig({
       DATABASE_URL: databaseUrl,
       PORT: '3100',
       APP_ORIGIN: origin,
-      WEB_DIR: new URL('./apps/web/dist', import.meta.url).pathname,
+      WEB_DIR: fileURLToPath(new URL('./apps/web/dist', import.meta.url)),
       LOG_LEVEL: 'warn',
     },
   },

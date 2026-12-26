@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 const Env = z.object({
@@ -11,7 +12,7 @@ const Env = z.object({
   APP_TIMEZONE: z.enum(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']).default('Asia/Jakarta'),
   LOG_LEVEL: z.string().default('info'),
   WEB_DIR: z.string().optional(),
-  MIGRATIONS_DIR: z.string().default(new URL('../migrations', import.meta.url).pathname),
+  MIGRATIONS_DIR: z.string().default(fileURLToPath(new URL('../migrations', import.meta.url))),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
