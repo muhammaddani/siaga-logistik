@@ -12,7 +12,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: origin, locale: 'id-ID', trace: 'retain-on-failure', actionTimeout: 8_000 },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Chromium lengkap dengan mode tanpa layar yang baru, bukan headless shell yang ringan: hanya ini
+  // yang menyediakan notifikasi dan push seperti Chrome di HP petugas.
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
   webServer: {
     command: 'node apps/api/dist/cli.js seed-demo && node apps/api/dist/main.js',
     url: `${origin}/readyz`,

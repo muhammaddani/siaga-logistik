@@ -38,6 +38,8 @@ test('petugas mengaktifkan notifikasi, dan HP menampilkan kabar yang masuk', asy
     has: posko.getByRole('heading', { name: 'Notifikasi di HP ini' }),
   });
   await expect(card).toContainText('kiriman yang berangkat menuju posko');
+  // Bila gagal di sini, browser uji tidak menyediakan Push API atau service worker belum aktif.
+  await expect(card).not.toContainText('tidak mendukung notifikasi');
   await card.getByRole('button', { name: 'Aktifkan notifikasi' }).click();
   await expect(card.getByText('Notifikasi aktif di perangkat ini.')).toBeVisible();
   await card.getByRole('button', { name: 'Kirim notifikasi uji' }).click();
