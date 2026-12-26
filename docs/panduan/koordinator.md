@@ -1,0 +1,183 @@
+# Panduan koordinator
+
+Untuk koordinator logistik di pusat. Anda melihat semua gudang dan posko, memutuskan pembagian bantuan, memantau pengiriman, dan membuat laporan. Admin punya semua kemampuan koordinator, ditambah mengelola akun (lihat [panduan admin](admin.md)).
+
+## Ringkasan satu halaman
+
+> **Pagi, siang, dan sore**
+>
+> 1. **Ringkasan → Perlu tindakan.** Kerjakan dari atas.
+> 2. **Ketahanan stok:** posko paling genting ada di urutan teratas.
+> 3. **Alokasi → Hitung ulang.** Periksa usulan, ubah bila perlu → **Setujui dan kunci stok.**
+> 4. **Pengiriman:** kejar yang **Terlambat** (belum berangkat lebih dari 24 jam, atau belum tiba lebih dari 48 jam).
+>
+> **Bila ada masalah di lapangan**
+>
+> - Barang di kiriman ternyata kedaluwarsa atau tidak ada di rak → **batalkan kiriman** sebelum berangkat, lalu alokasikan ulang.
+> - Kiriman tiba dengan selisih → kekurangannya otomatis kembali ke kebutuhan. Alokasikan lagi, dan telusuri selisihnya.
+>
+> **Setiap akhir hari:** **Laporan** → unduh CSV. **Audit → Periksa keutuhan** → simpan hash terakhir di luar sistem.
+
+## Ringkasan
+
+Halaman pertama setelah masuk, berjudul **Ringkasan seluruh lokasi**.
+
+**Angka ringkas:** permintaan terbuka, kiriman menunggu berangkat, kiriman di jalan, dan kiriman yang tiba dengan selisih.
+
+**Perlu tindakan** untuk koordinator:
+
+| Tanda                 | Artinya                                                                        |
+| --------------------- | ------------------------------------------------------------------------------ |
+| Kritis / Alokasikan   | Ada permintaan yang belum sepenuhnya dialokasikan. **Kritis** bila ada yang berurgensi kritis |
+| Terlambat             | Kiriman belum berangkat lebih dari 24 jam setelah disetujui, atau belum dikonfirmasi tiba lebih dari 48 jam setelah berangkat |
+| Kedaluwarsa           | Ada stok kedaluwarsa di suatu lokasi yang harus dipisahkan dan dimusnahkan     |
+| Segera salurkan       | Ada stok yang kedaluwarsa dalam 30 hari. Prioritaskan untuk dikirim            |
+
+Daftar menampilkan 8 baris teratas. Sisanya ditulis sebagai "dan … lainnya".
+
+**Ketahanan stok** menunjukkan, untuk setiap posko, berapa hari stok di tangan cukup untuk pengungsinya, per barang kebutuhan harian. Posko paling genting ada di atas. Kiriman yang belum tiba dan barang kedaluwarsa tidak dihitung.
+
+| Tanda   | Ketahanan       |
+| ------- | --------------- |
+| Genting | kurang dari 1 hari |
+| Menipis | 1 sampai 3 hari |
+| Aman    | 3 hari atau lebih |
+
+Ketahanan stok hanya dihitung untuk barang yang punya angka **kebutuhan per orang per hari** di data induk, dan untuk posko yang jumlah pengungsinya sudah diisi.
+
+## Alokasi
+
+Halaman **Alokasi** mengusulkan pembagian stok gudang untuk semua permintaan yang belum terpenuhi.
+
+### Cara membaca usulan
+
+Setiap baris berarti: kirim **Jumlah** barang dari gudang **Dari** ke posko **Tujuan** untuk permintaan tertentu.
+
+Kolom **Prioritas** menunjukkan skor 5 sampai 100 dan rinciannya:
+
+| Bagian  | Nilai     | Dihitung dari                                                                       |
+| ------- | --------- | ----------------------------------------------------------------------------------- |
+| urgensi | 5, 20, 40 | Urgensi permintaan: rendah, sedang, kritis                                          |
+| kurang  | 0 – 40    | Seberapa jauh ketahanan stok posko di bawah 3 hari. Stok kosong mendapat 40. Barang tanpa angka kebutuhan harian mendapat 20 |
+| rentan  | 0 – 20    | Porsi kelompok rentan dari jumlah pengungsi posko                                   |
+
+Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu, dihitung dengan jarak garis lurus.
+
+Di bawah tabel, sistem menulis barang apa yang **masih kurang** karena stok semua gudang tidak cukup. Itu tanda untuk mencari bantuan tambahan.
+
+### Menyetujui
+
+1. Tekan **Hitung ulang** supaya usulan memakai data terbaru. Usulan tidak berubah sendiri selama Anda menimbang.
+2. Periksa setiap baris. Ubah **Jumlah** kalau Anda tahu keadaan yang tidak terbaca data, misalnya jalan ke posko tertentu terputus atau posko lain sudah mendapat bantuan langsung dari donatur.
+3. Isi **0** untuk melewati baris.
+4. Tekan **Setujui dan kunci stok**.
+
+Setelah disetujui:
+
+- Stok di gudang asal **dikunci** untuk posko tujuan dan tidak bisa dijanjikan ke tempat lain.
+- Satu kiriman dibuat untuk setiap pasangan gudang dan permintaan, dan langsung muncul di halaman **Pengiriman** petugas gudang.
+- Sistem memilih stok yang lebih dulu kedaluwarsa.
+
+Kalau muncul pesan **"Muat ulang usulan"**, berarti datanya berubah sejak usulan dihitung (misalnya permintaan dibatalkan atau koordinator lain baru menyetujui). Tekan **Hitung ulang** dan periksa lagi.
+
+Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Keputusan akhir tetap di tangan Anda.
+
+## Permintaan
+
+Halaman **Permintaan** menampilkan permintaan dari semua posko. Gunakan kotak pencarian untuk menyaring berdasarkan nama posko, barang, urgensi, atau status.
+
+Anda juga bisa mengajukan permintaan atas nama posko, misalnya saat petugas posko melapor lewat telepon atau radio: pilih **Posko** di formulir, lalu isi seperti biasa. Nama Anda tercatat sebagai pembuatnya.
+
+Permintaan bisa dibatalkan selama belum ada barang yang diproses. Kalau sebagian sudah dikirim, permintaan tidak bisa dibatalkan sampai kirimannya selesai.
+
+## Pengiriman
+
+Halaman **Pengiriman** menampilkan semua kiriman. Yang masih berjalan di atas, yang selesai di bawah judul **Selesai**.
+
+| Status     | Artinya                                                          |
+| ---------- | ---------------------------------------------------------------- |
+| Disiapkan  | Sudah disetujui, stok dikunci, menunggu diberangkatkan gudang    |
+| Di jalan   | Sudah berangkat, stok sudah keluar dari gudang                   |
+| Diterima   | Posko sudah menghitung dan mengonfirmasi                         |
+| Dibatalkan | Dibatalkan sebelum berangkat, stok yang dikunci sudah dilepas    |
+
+### Membatalkan kiriman
+
+Hanya bisa saat statusnya **Disiapkan**. Tekan **Batalkan pengiriman** lalu konfirmasi. Stok yang dikunci dilepas kembali ke gudang, dan jumlahnya kembali menjadi kebutuhan permintaan, jadi bisa dialokasikan ulang.
+
+Batalkan kiriman kalau barangnya ternyata kedaluwarsa, rusak, atau tidak ada di rak, atau kalau rute ke posko tertutup.
+
+Kiriman yang sudah berangkat tidak bisa dibatalkan. Kalau truk kembali tanpa menurunkan barang, minta posko mengonfirmasi penerimaan dengan jumlah 0 dan catatan alasannya. Setelah truk kembali, minta gudang mencatat barangnya sebagai bantuan masuk dengan catatan "kembali dari pengiriman #…".
+
+### Memberangkatkan dan menerima atas nama petugas
+
+Koordinator bisa memberangkatkan dan mengonfirmasi penerimaan, misalnya saat petugas lapangan tidak punya HP. Tetap berlaku: orang yang memberangkatkan tidak boleh mengonfirmasi penerimaan kiriman yang sama.
+
+### Selisih
+
+Kiriman yang tiba kurang ditandai **selisih** dengan jumlahnya, dan catatan dari posko tampil di kartunya. Kekurangannya otomatis kembali menjadi kebutuhan permintaan. Telusuri penyebabnya dengan petugas gudang dan sopir.
+
+## Stok
+
+Halaman **Stok** menampilkan saldo semua lokasi. Ketik nama lokasi atau barang di kotak pencarian untuk menyaring.
+
+- **Di tangan:** jumlah yang tercatat ada.
+- **Dikunci:** bagian stok gudang yang sudah dijanjikan untuk kiriman yang belum berangkat.
+- **Akan tiba:** barang dalam perjalanan ke posko.
+
+Koordinator bisa mencatat bantuan masuk ke gudang mana pun, hitung fisik, dan pemusnahan di lokasi mana pun dengan memilih **Lokasi** atau **Gudang** di formulirnya. Caranya sama seperti di [panduan petugas gudang](gudang.md#mencatat-bantuan-masuk). Pembagian ke pengungsi hanya dicatat oleh petugas posko.
+
+## Laporan
+
+1. Buka **Laporan** dan pilih **Dari tanggal** dan **Sampai tanggal** (paling lama satu tahun). Bawaannya 30 hari terakhir.
+2. Ringkasan untuk periode itu tampil di bawah:
+   - **Permintaan masuk** dan **Sudah terpenuhi**.
+   - **Permintaan sampai tiba (median):** waktu tengah dari permintaan dibuat sampai barang diterima.
+   - **Perjalanan (median):** waktu tengah dari berangkat sampai diterima.
+   - **Arus barang** per barang: masuk gudang, dikirim, tiba, selisih di jalan, dibagikan, dimusnahkan, dan penyesuaian. Angka selisih di jalan yang lebih dari 0 ditandai merah.
+3. Tekan **Unduh pergerakan stok** atau **Unduh pengiriman** untuk berkas CSV. Berkas ini bisa langsung dibuka di Excel dengan pemisah dan angka desimal gaya Indonesia.
+
+Pergantian hari mengikuti zona waktu yang diatur saat pemasangan (WIB, WITA, atau WIT).
+
+## Data induk
+
+Halaman **Data induk** dipakai untuk mengelola lokasi dan barang.
+
+### Menambah lokasi
+
+1. Di **Tambah lokasi**, pilih **Jenis**: posko atau gudang.
+2. Isi **Nama** dan **Alamat**.
+3. Isi **Lintang** dan **Bujur**. Cara mendapatkannya: buka Google Maps, tekan lama titik lokasinya, lalu salin dua angka yang muncul. Angka pertama lintang, angka kedua bujur. Hampir seluruh Indonesia di selatan khatulistiwa, jadi lintangnya biasanya negatif, misalnya `-0.9471`.
+4. Untuk posko, isi jumlah **Pengungsi** dan **Kelompok rentan** awal. Setelah itu petugas posko yang memperbaruinya.
+5. Tekan **Tambah lokasi**.
+
+Koordinat dipakai untuk memilih gudang terdekat. Koordinat yang salah membuat usulan alokasi mengambil dari gudang yang jauh.
+
+### Mengubah dan menutup lokasi
+
+Tekan **Ubah** di baris lokasi. Anda bisa mengubah nama, alamat, dan koordinat.
+
+Untuk menutup lokasi (posko dibubarkan, gudang dikosongkan), hapus centang **Lokasi masih aktif**. Lokasi hanya bisa ditutup kalau tidak ada lagi stok tercatat, permintaan terbuka, maupun kiriman berjalan. Lokasi yang ditutup tidak muncul lagi di pilihan formulir, tetapi riwayatnya tetap tersimpan dan bisa dibuka lagi kapan saja.
+
+### Menambah dan mengubah barang
+
+1. Di **Tambah barang**, isi:
+   - **Kode:** singkatan unik, misalnya `BRS-5KG`.
+   - **Nama**, misalnya "Beras".
+   - **Satuan**, misalnya kg, liter, lembar, paket. Semua jumlah barang ini dihitung dalam satuan ini.
+   - **Kebutuhan per orang per hari**, dalam satuan tadi. Isi untuk kebutuhan harian seperti beras atau air minum, berdasarkan standar yang dipakai lembaga Anda. Kosongkan untuk barang tahan lama seperti tenda atau selimut.
+   - **Punya tanggal kedaluwarsa:** centang untuk makanan, minuman, obat, dan barang lain yang punya batas pakai.
+2. Tekan **Tambah barang**.
+
+Tekan **Ubah** di daftar barang untuk mengubahnya. **Satuan** dan **Punya tanggal kedaluwarsa** tidak bisa diubah lagi setelah barang pernah dipakai, karena akan mengacaukan angka yang sudah tercatat. Kalau keliru, buat barang baru.
+
+## Audit
+
+Halaman **Audit** mencatat setiap perubahan di sistem: siapa, kapan, apa, dan rinciannya (tekan **Lihat**). Tekan **Muat yang lebih lama** untuk catatan sebelumnya.
+
+Setiap catatan mengunci catatan sebelumnya dengan kode hash. Tekan **Periksa keutuhan** untuk memeriksa seluruh rantai:
+
+- **Utuh:** tidak ada catatan yang diubah atau dihapus di tengah. Salin **hash terakhir** yang tampil dan simpan di luar sistem, misalnya di grup pesan tim atau buku catatan, bersama tanggal dan jamnya.
+- **Rantai rusak pada catatan #…:** ada yang mengubah database langsung. Jangan ubah apa pun, beri tahu penanggung jawab server, dan selidiki.
+
+Menyimpan hash terakhir di luar sistem secara berkala penting. Hanya dengan pembanding itu, penghapusan catatan paling akhir atau penulisan ulang seluruh rantai bisa ketahuan.

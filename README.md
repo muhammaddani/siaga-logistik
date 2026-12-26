@@ -1,5 +1,8 @@
 # Siaga Logistik
 
+[![CI](https://github.com/muhammaddani/siaga-logistik/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammaddani/siaga-logistik/actions/workflows/ci.yml)
+[![Lisensi: Apache-2.0](https://img.shields.io/badge/lisensi-Apache--2.0-blue.svg)](LICENSE)
+
 Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipakai petugas lapangan saat tidak ada sinyal.
 
 **English.** An open-source relief logistics system: multi-warehouse stock, explainable allocation, first-expired-first-out batches, chain-of-custody shipments, offline-first field app, and a tamper-evident audit log. The interface is in Indonesian.
@@ -21,12 +24,24 @@ Ada juga daftar "perlu tindakan" untuk tiap peran, surat jalan dan berita acara 
 
 Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**. Lihat [batasannya](#batasan).
 
+## Panduan
+
+| Untuk                    | Panduan                                                          |
+| ------------------------ | ---------------------------------------------------------------- |
+| Semua pengguna           | [Mulai memakai, bekerja tanpa sinyal, istilah](docs/panduan/README.md) |
+| Petugas posko            | [Panduan petugas posko](docs/panduan/posko.md)                   |
+| Petugas gudang           | [Panduan petugas gudang](docs/panduan/gudang.md)                 |
+| Koordinator              | [Panduan koordinator](docs/panduan/koordinator.md)               |
+| Admin                    | [Panduan admin](docs/panduan/admin.md)                           |
+| Pemasang server          | [Panduan pemasangan](docs/panduan/pemasangan.md)                 |
+| Saat ada pesan penolakan | [Pemecahan masalah](docs/panduan/pemecahan-masalah.md)           |
+
 ## Coba di komputer sendiri
 
-Perlu Docker.
+Perlu [Docker](https://www.docker.com/products/docker-desktop/) yang sedang berjalan.
 
 ```sh
-cp .env.example .env          # ganti kata sandinya
+cp .env.example .env          # Windows: copy .env.example .env, lalu ganti kata sandinya
 docker compose up --build -d
 docker compose exec app node dist/cli.js seed-demo
 ```
@@ -56,6 +71,8 @@ flowchart LR
 
 ## Pengembangan
 
+**Teknologi:** TypeScript, React 19 dengan PWA dan penyimpanan IndexedDB untuk mode tanpa sinyal, Fastify 5, Zod 4, dan PostgreSQL 16 dengan SQL langsung tanpa ORM. Tes memakai Vitest, fast-check, dan Playwright dengan axe-core. Gaya kode dijaga Biome.
+
 Perlu Node.js 22, pnpm 10, dan PostgreSQL 16 dengan pengguna `siaga` (kata sandi `siaga`) serta database `siaga` dan `siaga_test`.
 
 ```sh
@@ -79,6 +96,8 @@ packages/shared  Kontrak API (Zod) dan mesin alokasi
 Keputusan teknis dan alasannya ada di [docs/arsitektur.md](docs/arsitektur.md). Dokumen OpenAPI tersedia di `/api/openapi.json`.
 
 ## Pemasangan untuk dipakai sungguhan
+
+Langkah lengkap, termasuk contoh HTTPS, jadwal cadangan, pembaruan, dan pemantauan, ada di [panduan pemasangan](docs/panduan/pemasangan.md). Ringkasnya:
 
 1. Pasang reverse proxy HTTPS di depan port 3000.
 2. Di `.env`, isi `APP_ORIGIN` dengan alamat HTTPS dan `TRUSTED_PROXIES` dengan alamat proxy.
