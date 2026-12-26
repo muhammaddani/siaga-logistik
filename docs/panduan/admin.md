@@ -19,7 +19,7 @@ Admin punya semua kemampuan koordinator (lihat [panduan koordinator](koordinator
 
 Urutan ini penting karena akun petugas harus terikat ke lokasi yang sudah ada.
 
-1. **Admin pertama** dibuat oleh pemasang server (lihat [panduan pemasangan](pemasangan.md#4-membuat-admin-pertama)). Masuk, lalu ganti kata sandinya di **Akun**.
+1. **Admin pertama** dibuat oleh pemasang server (lihat [panduan pemasangan](pemasangan.md#3-membuat-admin-pertama)). Masuk, lalu ganti kata sandinya di **Akun**.
 2. **Lokasi.** Di **Data induk**, tambah semua gudang dan posko lengkap dengan koordinat. Lihat [cara menambah lokasi](koordinator.md#menambah-lokasi).
 3. **Barang.** Tambah semua jenis barang, tentukan satuannya, kebutuhan per orang per hari untuk kebutuhan harian, dan apakah punya tanggal kedaluwarsa. Lihat [cara menambah barang](koordinator.md#menambah-dan-mengubah-barang). Pikirkan satuan baik-baik, karena tidak bisa diubah setelah barang dipakai.
 4. **Akun pengguna.** Lihat bagian berikut.

@@ -98,10 +98,10 @@ Keputusan teknis dan alasannya ada di [docs/arsitektur.md](docs/arsitektur.md). 
 
 ## Pemasangan untuk dipakai sungguhan
 
-Langkah lengkap, termasuk contoh HTTPS, jadwal cadangan, pembaruan, dan pemantauan, ada di [panduan pemasangan](docs/panduan/pemasangan.md). Ringkasnya:
+`compose.prod.yaml` menambahkan HTTPS otomatis lewat Caddy (sertifikat Let's Encrypt) dan cadangan database terjadwal. Langkah lengkapnya ada di [panduan pemasangan](docs/panduan/pemasangan.md). Ringkasnya:
 
-1. Pasang reverse proxy HTTPS di depan port 3000.
-2. Di `.env`, isi `APP_ORIGIN` dengan alamat HTTPS dan `TRUSTED_PROXIES` dengan alamat proxy.
+1. Arahkan domain ke server, lalu di `.env` isi `POSTGRES_PASSWORD`, `DOMAIN`, dan `COMPOSE_FILE=compose.yaml:compose.prod.yaml`.
+2. Jalankan `docker compose up -d --build --wait`.
 3. Jangan jalankan `seed-demo`. Buat admin pertama:
 
    ```sh
@@ -109,9 +109,11 @@ Langkah lengkap, termasuk contoh HTTPS, jadwal cadangan, pembaruan, dan pemantau
    ```
 
    Isi variabel `ADMIN_PASSWORD` di terminal lebih dulu, lalu ganti kata sandinya setelah masuk.
-4. Jadwalkan `scripts/cadangkan.sh`, salin hasilnya ke tempat lain, dan **uji pemulihannya** dengan `scripts/pulihkan.sh`.
-5. Atur `APP_TIMEZONE` bila di luar WIB (`Asia/Makassar` atau `Asia/Jayapura`).
+4. Periksa semuanya secara otomatis, termasuk uji pemulihan cadangan: `node scripts/uji-server.mjs <domain>`.
+5. Salin folder `cadangan/` ke luar server secara berkala.
 6. Simpan hash terakhir dari halaman Audit di luar sistem secara berkala.
+
+Versi server ini bisa dicoba di komputer sendiri dengan `DOMAIN=localhost`.
 
 ## Batasan
 

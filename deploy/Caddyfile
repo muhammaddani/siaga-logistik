@@ -1,0 +1,11 @@
+# HTTPS di depan aplikasi. Caddy mengurus sertifikat sendiri:
+# - nama domain sungguhan: sertifikat Let's Encrypt, diperbarui otomatis;
+# - localhost: sertifikat dari otoritas lokal Caddy, untuk mencoba di komputer sendiri.
+# Permintaan lewat http:// dialihkan otomatis ke https://.
+{$DOMAIN} {
+	reverse_proxy app:3000
+	log {
+		output stdout
+		format console
+	}
+}
