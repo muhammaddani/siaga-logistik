@@ -66,6 +66,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          # Hanya butuh Node untuk skrip uji; pnpm tidak dipasang, jadi jangan cari cache-nya.
+          package-manager-cache: false
       - run: docker compose up -d --build --wait
       - run: docker compose exec -T app node dist/cli.js seed-demo
       - run: docker compose restart backup && sleep 5
