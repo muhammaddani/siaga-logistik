@@ -366,11 +366,27 @@ input.qty {
   margin: 0;
   padding: 0;
   border: 0;
+  /* Lebar formulir, bukan lebar layar: formulir juga sempit di kolom halaman desktop. */
+  container-type: inline-size;
 }
 .line {
   display: grid;
   gap: 0.4rem;
   grid-template-columns: minmax(0, 1fr) 6rem auto;
+}
+/* Ruang sempit: nama barang dan satuannya mendapat satu baris penuh agar tidak terpotong. */
+@container (max-width: 26rem) {
+  .line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .line > select {
+    grid-column: 1 / -1;
+  }
+  /* Tiap barang kini dua baris; garis tipis menandai mana awal barang berikutnya. */
+  .line + .line {
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
 }
 button {
   min-height: 2.75rem;
