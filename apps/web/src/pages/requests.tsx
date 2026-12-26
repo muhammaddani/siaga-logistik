@@ -1,6 +1,7 @@
 import type { AidRequest } from '@siaga/shared';
 import { URGENCIES } from '@siaga/shared/allocation';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { formatDateTime, formatNumber, REQUEST_STATUS, URGENCY } from '../components/format.ts';
 import {
   Badge,
@@ -10,8 +11,11 @@ import {
   integer,
   LinesEditor,
   LocationField,
+  matches,
   Outcome,
   Page,
+  Scroll,
+  SearchBox,
   text,
   useCommand,
   useLines,
@@ -20,13 +24,32 @@ import { queries, useNames } from '../lib/store.ts';
 
 export function RequestsPage() {
   const { data: requests = [] } = useQuery(queries.requests);
+  const names = useNames();
+  const [search, setSearch] = useState('');
+  const shown = requests.filter((r) =>
+    matches(
+      search,
+      `#${r.id}`,
+      names.location(r.poskoId),
+      URGENCY[r.urgency][0],
+      REQUEST_STATUS[r.status][0],
+      ...r.lines.map((l) => names.item(l.itemId)),
+    ),
+  );
   return (
     <Page title="Permintaan bantuan">
       <div className="columns">
         <NewRequest />
         <div className="stack">
-          {requests.length === 0 && <Empty>Belum ada permintaan.</Empty>}
-          {requests.map((r) => (
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder="Cari posko, barang, urgensi, atau status"
+          />
+          {shown.length === 0 && (
+            <Empty>{search ? 'Tidak ada yang cocok.' : 'Belum ada permintaan.'}</Empty>
+          )}
+          {shown.map((r) => (
             <RequestCard key={r.id} request={r} />
           ))}
         </div>
@@ -91,7 +114,7 @@ function RequestCard({ request: r }: { request: AidRequest }) {
         {r.createdByName}, {formatDateTime(r.createdAt)}
         {r.note && ` · ${r.note}`}
       </p>
-      <div className="scroll">
+      <Scroll label="Rincian permintaan">
         <table>
           <thead>
             <tr>
@@ -114,7 +137,7 @@ function RequestCard({ request: r }: { request: AidRequest }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroll>
       <Outcome command={cancel} />
       {canCancel && (
         <button

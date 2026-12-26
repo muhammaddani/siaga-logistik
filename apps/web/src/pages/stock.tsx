@@ -1,13 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
-import { formatDateTime, formatNumber, MOVEMENT_KIND } from '../components/format.ts';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  MOVEMENT_KIND,
+  today,
+} from '../components/format.ts';
 import {
   CommandForm,
   Empty,
+  Expiry,
   Field,
   integer,
   LinesEditor,
+  LoadMore,
   LocationField,
+  matches,
   Page,
+  Scroll,
+  SearchBox,
   text,
   useLines,
 } from '../components/ui.tsx';
@@ -21,6 +33,7 @@ export function StockPage() {
         <div className="stack">
           {me.role === 'POSKO' ? <DistributionForm /> : <ReceiptForm />}
           <AdjustmentForm />
+          <DisposalForm />
         </div>
         <div className="stack">
           <Balances />
@@ -35,18 +48,29 @@ function Balances() {
   const { data: stock = [] } = useQuery(queries.stock);
   const names = useNames();
   const me = useMe();
-  const visible = stock.filter((s) => s.onHand > 0 || s.inbound > 0);
+  const [search, setSearch] = useState('');
+  const central = me.locationId === null;
+  const visible = stock.filter(
+    (s) =>
+      (s.onHand > 0 || s.inbound > 0) &&
+      matches(search, names.location(s.locationId), names.item(s.itemId)),
+  );
   return (
     <section className="card">
       <h2>Saldo saat ini</h2>
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        placeholder={central ? 'Cari lokasi atau barang' : 'Cari barang'}
+      />
       {visible.length === 0 ? (
-        <Empty>Belum ada stok.</Empty>
+        <Empty>{search ? 'Tidak ada yang cocok.' : 'Belum ada stok.'}</Empty>
       ) : (
-        <div className="scroll">
+        <Scroll label="Saldo stok">
           <table>
             <thead>
               <tr>
-                {me.locationId === null && <th>Lokasi</th>}
+                {central && <th>Lokasi</th>}
                 <th>Barang</th>
                 <th className="num">Di tangan</th>
                 {me.role !== 'POSKO' && <th className="num">Dikunci</th>}
@@ -56,9 +80,16 @@ function Balances() {
             <tbody>
               {visible.map((s) => (
                 <tr key={`${s.locationId}:${s.itemId}`}>
-                  {me.locationId === null && <td>{names.location(s.locationId)}</td>}
+                  {central && <td>{names.location(s.locationId)}</td>}
                   <th scope="row">
                     {names.item(s.itemId)} <small>{names.unit(s.itemId)}</small>
+                    {s.batches
+                      .filter((b) => b.expiresOn !== null)
+                      .map((b) => (
+                        <small key={b.expiresOn}>
+                          {formatNumber(b.onHand)} <Expiry value={b.expiresOn} />
+                        </small>
+                      ))}
                   </th>
                   <td className="num">{formatNumber(s.onHand)}</td>
                   {me.role !== 'POSKO' && <td className="num">{formatNumber(s.reserved)}</td>}
@@ -67,23 +98,24 @@ function Balances() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
     </section>
   );
 }
 
 function Movements() {
-  const { data: movements = [] } = useQuery(queries.movements);
+  const history = useInfiniteQuery(queries.movements);
+  const movements = history.data?.pages.flat() ?? [];
   const names = useNames();
   const me = useMe();
   return (
     <section className="card">
-      <h2>100 pergerakan terakhir</h2>
+      <h2>Riwayat pergerakan</h2>
       {movements.length === 0 ? (
         <Empty>Belum ada pergerakan.</Empty>
       ) : (
-        <div className="scroll tall">
+        <Scroll label="Riwayat pergerakan" tall>
           <table>
             <thead>
               <tr>
@@ -112,7 +144,10 @@ function Movements() {
                         .join(' · ')}
                     </small>
                   </td>
-                  <td>{names.item(m.itemId)}</td>
+                  <td>
+                    {names.item(m.itemId)}
+                    {m.expiresOn && <small>s.d. {formatDate(m.expiresOn)}</small>}
+                  </td>
                   <td className="num">
                     {m.quantity > 0 ? '+' : '−'}
                     {formatNumber(Math.abs(m.quantity))}
@@ -121,8 +156,9 @@ function Movements() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
+      <LoadMore query={history} />
     </section>
   );
 }
@@ -142,7 +178,7 @@ function ReceiptForm() {
             locationId: integer(form, 'locationId'),
             source: text(form, 'source'),
             note: text(form, 'note'),
-            lines: lines.value(),
+            lines: lines.valueWithExpiry(),
           },
           offlineLabel: 'Bantuan masuk',
         })}
@@ -151,7 +187,7 @@ function ReceiptForm() {
         <Field label="Asal bantuan" hint="Nama lembaga atau sumber anggaran">
           <input name="source" required maxLength={150} />
         </Field>
-        <LinesEditor lines={lines} />
+        <LinesEditor lines={lines} withExpiry />
         <Field label="Catatan">
           <input name="note" maxLength={500} />
         </Field>
@@ -189,54 +225,151 @@ function DistributionForm() {
   );
 }
 
-function AdjustmentForm() {
+const NEW_BATCH = 'baru';
+
+/** Pilih satu tumpukan: lokasi, barang, dan tanggal kedaluwarsanya. */
+function useBatchPicker() {
   const me = useMe();
-  const { items, locations } = useNames();
+  const names = useNames();
+  const { data: stock = [] } = useQuery(queries.stock);
+  const [locationId, setLocationId] = useState(String(me.locationId ?? ''));
+  const [itemId, setItemId] = useState('');
+  const [batch, setBatch] = useState('');
+  const [newDate, setNewDate] = useState('');
+  const item = names.items.find((i) => String(i.id) === itemId);
+  const batches =
+    stock.find((s) => String(s.locationId) === locationId && String(s.itemId) === itemId)
+      ?.batches ?? [];
+  const expiresOn = item?.tracksExpiry ? (batch === NEW_BATCH ? newDate : batch) : null;
+  const selected = batches.find((b) => b.expiresOn === expiresOn);
+
+  const fields = (allowNew: boolean) => (
+    <>
+      {me.locationId === null && (
+        <Field label="Lokasi">
+          <select required value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+            <option value="">Pilih lokasi</option>
+            {names.activeLocations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label="Barang">
+        <select
+          required
+          value={itemId}
+          onChange={(e) => {
+            setItemId(e.target.value);
+            setBatch('');
+          }}
+        >
+          <option value="">Pilih barang</option>
+          {names.items.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name} ({i.unit})
+            </option>
+          ))}
+        </select>
+      </Field>
+      {item?.tracksExpiry && (
+        <Field label="Tanggal kedaluwarsa">
+          <select required value={batch} onChange={(e) => setBatch(e.target.value)}>
+            <option value="">Pilih tanggal</option>
+            {batches.map((b) => (
+              <option key={b.expiresOn} value={b.expiresOn ?? ''}>
+                {b.expiresOn && formatDate(b.expiresOn)} (tercatat {formatNumber(b.onHand)})
+              </option>
+            ))}
+            {allowNew && <option value={NEW_BATCH}>Tanggal lain…</option>}
+          </select>
+        </Field>
+      )}
+      {item?.tracksExpiry && batch === NEW_BATCH && (
+        <Field label="Tanggal yang tertera di kemasan">
+          <input
+            type="date"
+            required
+            min={today(1)}
+            value={newDate}
+            onChange={(e) => setNewDate(e.target.value)}
+          />
+        </Field>
+      )}
+    </>
+  );
+  return {
+    fields,
+    selected,
+    value: () => ({ locationId: Number(locationId), itemId: Number(itemId), expiresOn }),
+    reset: () => {
+      setItemId('');
+      setBatch('');
+      setNewDate('');
+    },
+  };
+}
+
+function AdjustmentForm() {
+  const picker = useBatchPicker();
   return (
     <details className="card">
       <summary>Samakan dengan hitung fisik</summary>
       <CommandForm
         submit="Simpan hasil hitung"
         success="Saldo disesuaikan dan selisihnya dicatat."
+        onDone={picker.reset}
         build={(form) => ({
           path: '/stock/adjustments',
           body: {
-            locationId: integer(form, 'locationId'),
-            itemId: integer(form, 'itemId'),
+            ...picker.value(),
             countedQuantity: integer(form, 'countedQuantity'),
             reason: text(form, 'reason'),
           },
         })}
       >
-        {me.locationId !== null ? (
-          <input type="hidden" name="locationId" value={me.locationId} />
-        ) : (
-          <Field label="Lokasi">
-            <select name="locationId" required defaultValue="">
-              <option value="">Pilih lokasi</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <Field label="Barang">
-          <select name="itemId" required defaultValue="">
-            <option value="">Pilih barang</option>
-            {items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name} ({i.unit})
-              </option>
-            ))}
-          </select>
-        </Field>
+        {picker.fields(true)}
         <Field label="Jumlah hasil hitung">
           <input name="countedQuantity" type="number" min={0} step={1} required />
         </Field>
         <Field label="Alasan">
-          <input name="reason" required maxLength={300} placeholder="Contoh: 4 karung basah" />
+          <input name="reason" required maxLength={300} placeholder="Contoh: salah catat kemarin" />
+        </Field>
+      </CommandForm>
+    </details>
+  );
+}
+
+function DisposalForm() {
+  const picker = useBatchPicker();
+  const free = picker.selected ? picker.selected.onHand - picker.selected.reserved : undefined;
+  return (
+    <details className="card">
+      <summary>Musnahkan barang rusak atau kedaluwarsa</summary>
+      <CommandForm
+        submit="Catat pemusnahan"
+        success="Pemusnahan dicatat dan stok dikurangi."
+        onDone={picker.reset}
+        build={(form) => ({
+          path: '/stock/disposals',
+          body: {
+            ...picker.value(),
+            quantity: integer(form, 'quantity'),
+            reason: text(form, 'reason'),
+          },
+        })}
+      >
+        {picker.fields(false)}
+        <Field
+          label="Jumlah dimusnahkan"
+          {...(free === undefined ? {} : { hint: `Bisa dimusnahkan: ${formatNumber(free)}` })}
+        >
+          <input name="quantity" type="number" min={1} max={free} step={1} required />
+        </Field>
+        <Field label="Alasan">
+          <input name="reason" required maxLength={300} placeholder="Contoh: kemasan bocor" />
         </Field>
       </CommandForm>
     </details>

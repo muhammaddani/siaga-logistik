@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { type Command, runCommand, useMe, useNames } from '../lib/store.ts';
-import type { Tone } from './format.ts';
+import { expiryBadge, formatDate, type Tone, today } from './format.ts';
 
 export const Badge = ({ value: [label, tone] }: { value: [string, Tone] }) => (
   <span className={`badge ${tone}`}>{label}</span>
@@ -24,6 +24,22 @@ export const Page = ({
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
+
+/** Tabel lebar: bisa digeser dengan jari maupun papan ketik. */
+export const Scroll = ({
+  label,
+  tall = false,
+  children,
+}: {
+  label: string;
+  tall?: boolean;
+  children: ReactNode;
+}) => (
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: area gulir harus bisa difokuskan (WCAG 2.1.1)
+  <section className={tall ? 'scroll tall' : 'scroll'} aria-label={label} tabIndex={0}>
+    {children}
+  </section>
+);
 
 export function Field({
   label,
@@ -110,9 +126,10 @@ interface DraftLine {
   key: number;
   itemId: string;
   quantity: string;
+  expiresOn: string;
 }
 let nextKey = 0;
-const blank = (): DraftLine => ({ key: nextKey++, itemId: '', quantity: '' });
+const blank = (): DraftLine => ({ key: nextKey++, itemId: '', quantity: '', expiresOn: '' });
 
 export function useLines() {
   const [draft, setDraft] = useState([blank()]);
@@ -121,15 +138,29 @@ export function useLines() {
     setDraft,
     reset: () => setDraft([blank()]),
     value: () => draft.map((l) => ({ itemId: Number(l.itemId), quantity: Number(l.quantity) })),
+    valueWithExpiry: () =>
+      draft.map((l) => ({
+        itemId: Number(l.itemId),
+        quantity: Number(l.quantity),
+        expiresOn: l.expiresOn || null,
+      })),
   };
 }
 
-export function LinesEditor({ lines }: { lines: ReturnType<typeof useLines> }) {
+export function LinesEditor({
+  lines,
+  withExpiry = false,
+}: {
+  lines: ReturnType<typeof useLines>;
+  withExpiry?: boolean;
+}) {
   const { items } = useNames();
   const legend = useId();
   const { draft, setDraft } = lines;
   const change = (key: number, patch: Partial<DraftLine>) =>
     setDraft(draft.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const needsExpiry = (line: DraftLine) =>
+    withExpiry && items.some((i) => String(i.id) === line.itemId && i.tracksExpiry);
 
   return (
     <fieldset className="lines" aria-labelledby={legend}>
@@ -142,14 +173,17 @@ export function LinesEditor({ lines }: { lines: ReturnType<typeof useLines> }) {
             required
             aria-label="Nama barang"
             value={line.itemId}
-            onChange={(e) => change(line.key, { itemId: e.target.value })}
+            onChange={(e) => change(line.key, { itemId: e.target.value, expiresOn: '' })}
           >
             <option value="">Pilih barang</option>
             {items.map((item) => (
               <option
                 key={item.id}
                 value={item.id}
-                disabled={draft.some((l) => l !== line && l.itemId === String(item.id))}
+                disabled={
+                  !(withExpiry && item.tracksExpiry) &&
+                  draft.some((l) => l !== line && l.itemId === String(item.id))
+                }
               >
                 {item.name} ({item.unit})
               </option>
@@ -175,6 +209,18 @@ export function LinesEditor({ lines }: { lines: ReturnType<typeof useLines> }) {
           >
             ✕
           </button>
+          {needsExpiry(line) && (
+            <label className="expiry">
+              <span>Kedaluwarsa</span>
+              <input
+                required
+                type="date"
+                min={today(1)}
+                value={line.expiresOn}
+                onChange={(e) => change(line.key, { expiresOn: e.target.value })}
+              />
+            </label>
+          )}
         </div>
       ))}
       <button type="button" className="quiet" onClick={() => setDraft([...draft, blank()])}>
@@ -184,16 +230,108 @@ export function LinesEditor({ lines }: { lines: ReturnType<typeof useLines> }) {
   );
 }
 
+export function Expiry({ value }: { value: string | null }) {
+  if (!value) return null;
+  const badge = expiryBadge(value);
+  return (
+    <span className="expires">
+      s.d. {formatDate(value)} {badge && <Badge value={badge} />}
+    </span>
+  );
+}
+
+/** Dialog untuk mengubah satu data. Tombol Esc dan fokus diurus browser. */
+export function EditButton({
+  label,
+  title,
+  children,
+}: {
+  label: string;
+  title: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <button type="button" className="quiet" aria-label={title} onClick={() => setOpen(true)}>
+        {label}
+      </button>
+      {open && (
+        <dialog
+          aria-label={title}
+          ref={(element) => {
+            if (element && !element.open) element.showModal();
+          }}
+          onClose={close}
+        >
+          <div className="cardhead">
+            <h2>{title}</h2>
+            <button type="button" className="quiet" onClick={close}>
+              Tutup
+            </button>
+          </div>
+          {children(close)}
+        </dialog>
+      )}
+    </>
+  );
+}
+
+export const SearchBox = ({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) => (
+  <input
+    type="search"
+    className="search"
+    aria-label={placeholder}
+    placeholder={placeholder}
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+  />
+);
+
+/** Cocok bila semua kata yang diketik ada di salah satu bagian teks. */
+export const matches = (query: string, ...parts: (string | number | null)[]) => {
+  const haystack = parts.join(' ').toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => haystack.includes(word));
+};
+
+export const LoadMore = ({
+  query,
+}: {
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+}) =>
+  query.hasNextPage && (
+    <button
+      type="button"
+      className="quiet"
+      disabled={query.isFetchingNextPage}
+      onClick={() => query.fetchNextPage()}
+    >
+      {query.isFetchingNextPage ? 'Memuat…' : 'Muat yang lebih lama'}
+    </button>
+  );
+
 /** Lokasi tetap untuk petugas, pilihan untuk pusat. */
 export function LocationField({ type, name }: { type: 'GUDANG' | 'POSKO'; name: string }) {
   const me = useMe();
-  const { locations } = useNames();
+  const { activeLocations } = useNames();
   if (me.locationId !== null) return <input type="hidden" name={name} value={me.locationId} />;
   return (
     <Field label={type === 'GUDANG' ? 'Gudang' : 'Posko'}>
       <select name={name} required defaultValue="">
         <option value="">Pilih lokasi</option>
-        {locations
+        {activeLocations
           .filter((l) => l.type === type)
           .map((l) => (
             <option key={l.id} value={l.id}>

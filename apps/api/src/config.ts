@@ -7,6 +7,8 @@ const Env = z.object({
   APP_ORIGIN: z.url().default('http://localhost:5173'),
   /** Alamat/CIDR reverse proxy, dipisah koma. Kosong = abaikan X-Forwarded-For. */
   TRUSTED_PROXIES: z.string().default(''),
+  /** Menentukan pergantian hari untuk kedaluwarsa dan laporan. */
+  APP_TIMEZONE: z.enum(['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']).default('Asia/Jakarta'),
   LOG_LEVEL: z.string().default('info'),
   WEB_DIR: z.string().optional(),
   MIGRATIONS_DIR: z.string().default(new URL('../migrations', import.meta.url).pathname),
@@ -23,6 +25,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     /** Cookie sesi hanya boleh lewat HTTPS, kecuali saat aplikasi memang dibuka lewat http. */
     cookieSecure: appOrigin.protocol === 'https:',
     trustedProxies: parsed.TRUSTED_PROXIES,
+    timezone: parsed.APP_TIMEZONE,
     logLevel: parsed.LOG_LEVEL,
     webDir: parsed.WEB_DIR,
     migrationsDir: parsed.MIGRATIONS_DIR,

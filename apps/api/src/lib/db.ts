@@ -9,8 +9,18 @@ export type Pool = pg.Pool;
 export type Tx = pg.PoolClient;
 export type Queryable = Pool | Tx;
 
-export const createPool = (connectionString: string): Pool =>
-  new pg.Pool({ connectionString, max: 10, statement_timeout: 15_000 });
+/** Zona waktu sesi dipasang di sini agar CURRENT_DATE mengikuti hari setempat. */
+export const createPool = (connectionString: string, timezone: string): Pool =>
+  new pg.Pool({
+    connectionString,
+    max: 10,
+    statement_timeout: 15_000,
+    options: `-c timezone=${timezone}`,
+  });
+
+/** Ubah kolom tanggal kedaluwarsa ke bentuk API: 'infinity' menjadi null. */
+export const expiry = (column: string) =>
+  `CASE WHEN ${column} = 'infinity' THEN NULL ELSE to_char(${column}, 'YYYY-MM-DD') END`;
 
 export async function rows<T>(db: Queryable, sql: string, params: unknown[] = []): Promise<T[]> {
   return (await db.query(sql, params)).rows as T[];

@@ -4,6 +4,10 @@ const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 const dateTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
 export const formatNumber = (value: number) => number.format(value);
+const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' });
+
+/** Untuk tanggal tanpa jam (YYYY-MM-DD). */
+export const formatDate = (day: string) => date.format(new Date(day));
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 
 export type Tone = 'good' | 'warning' | 'critical' | 'info' | 'muted';
@@ -30,6 +34,7 @@ export const MOVEMENT_KIND: Record<Movement['kind'], string> = {
   SERAH_TERIMA: 'Tiba di posko',
   DISTRIBUSI: 'Dibagikan',
   PENYESUAIAN: 'Penyesuaian',
+  PEMUSNAHAN: 'Dimusnahkan',
 };
 
 /** Ambang ketahanan stok, sejalan dengan target 3 hari pada perhitungan prioritas. */
@@ -37,4 +42,20 @@ export function coverageTone(days: number): [string, Tone] {
   if (days < 1) return ['Genting', 'critical'];
   if (days < 3) return ['Menipis', 'warning'];
   return ['Aman', 'good'];
+}
+
+/** Tanggal hari ini menurut jam perangkat, dalam bentuk YYYY-MM-DD. */
+export function today(offsetDays = 0): string {
+  const now = new Date();
+  now.setDate(now.getDate() + offsetDays);
+  return now.toLocaleDateString('sv');
+}
+
+/** Barang yang kedaluwarsa dalam rentang ini perlu segera disalurkan. */
+export const EXPIRY_WARNING_DAYS = 30;
+
+export function expiryBadge(expiresOn: string): [string, Tone] | null {
+  if (expiresOn <= today()) return ['Kedaluwarsa', 'critical'];
+  if (expiresOn <= today(EXPIRY_WARNING_DAYS)) return ['Segera salurkan', 'warning'];
+  return null;
 }

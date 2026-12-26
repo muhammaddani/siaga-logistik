@@ -1,14 +1,19 @@
 import type { Shipment } from '@siaga/shared';
 import { useQuery } from '@tanstack/react-query';
-import { formatDateTime, formatNumber, SHIPMENT_STATUS } from '../components/format.ts';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { formatDate, formatDateTime, formatNumber, SHIPMENT_STATUS } from '../components/format.ts';
 import {
   Badge,
   CommandForm,
   Empty,
+  Expiry,
   Field,
   integer,
+  matches,
   Outcome,
   Page,
+  SearchBox,
   text,
   useCommand,
 } from '../components/ui.tsx';
@@ -16,11 +21,32 @@ import { queries, useMe, useNames } from '../lib/store.ts';
 
 export function ShipmentsPage() {
   const { data: shipments = [] } = useQuery(queries.shipments);
-  const active = shipments.filter((s) => s.status === 'DISIAPKAN' || s.status === 'DI_JALAN');
-  const done = shipments.filter((s) => !active.includes(s));
+  const names = useNames();
+  const [search, setSearch] = useState('');
+  const shown = shipments.filter((s) =>
+    matches(
+      search,
+      `#${s.id}`,
+      names.location(s.poskoId),
+      names.location(s.warehouseId),
+      s.driverName,
+      s.vehicle,
+      SHIPMENT_STATUS[s.status][0],
+      ...s.lines.map((l) => names.item(l.itemId)),
+    ),
+  );
+  const active = shown.filter((s) => s.status === 'DISIAPKAN' || s.status === 'DI_JALAN');
+  const done = shown.filter((s) => !active.includes(s));
   return (
     <Page title="Pengiriman">
-      {active.length === 0 && <Empty>Tidak ada pengiriman yang sedang berjalan.</Empty>}
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        placeholder="Cari nomor, lokasi, barang, sopir, atau status"
+      />
+      {active.length === 0 && (
+        <Empty>Tidak ada pengiriman berjalan{search && ' yang cocok'}.</Empty>
+      )}
       <div className="cards">
         {active.map((s) => (
           <ShipmentCard key={s.id} shipment={s} />
@@ -35,6 +61,8 @@ export function ShipmentsPage() {
     </Page>
   );
 }
+
+const lineKey = (l: Shipment['lines'][number]) => `${l.itemId}:${l.expiresOn}`;
 
 function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
   const me = useMe();
@@ -55,11 +83,12 @@ function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
       </p>
       <ul className="plain">
         {s.lines.map((l) => (
-          <li key={l.itemId}>
+          <li key={lineKey(l)}>
             {names.item(l.itemId)}{' '}
             <strong>
               {formatNumber(l.quantity)} {names.unit(l.itemId)}
-            </strong>
+            </strong>{' '}
+            <Expiry value={l.expiresOn} />
             {l.received !== null && l.received < l.quantity && (
               <Badge value={[`selisih ${formatNumber(l.quantity - l.received)}`, 'critical']} />
             )}
@@ -67,6 +96,7 @@ function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
         ))}
       </ul>
       {s.receiptNote && <p className="meta">Catatan: {s.receiptNote}</p>}
+      {s.status !== 'DIBATALKAN' && <Link to={`/pengiriman/${s.id}/surat-jalan`}>Surat jalan</Link>}
       {s.status === 'DISIAPKAN' && me.role !== 'POSKO' && <DispatchForm shipment={s} />}
       {s.status === 'DISIAPKAN' && me.locationId === null && <CancelButton shipment={s} />}
       {s.status === 'DI_JALAN' && me.role !== 'GUDANG' && <ReceiveForm shipment={s} />}
@@ -108,7 +138,8 @@ function ReceiveForm({ shipment }: { shipment: Shipment }) {
           note: text(form, 'note'),
           lines: shipment.lines.map((l) => ({
             itemId: l.itemId,
-            received: integer(form, `item-${l.itemId}`),
+            expiresOn: l.expiresOn,
+            received: integer(form, lineKey(l)),
           })),
         },
         offlineLabel: `Penerimaan pengiriman #${shipment.id}`,
@@ -117,9 +148,13 @@ function ReceiveForm({ shipment }: { shipment: Shipment }) {
       <p className="legend">Hitung barang yang benar-benar sampai</p>
       <div className="grid">
         {shipment.lines.map((l) => (
-          <Field key={l.itemId} label={`${names.item(l.itemId)} (${names.unit(l.itemId)})`}>
+          <Field
+            key={lineKey(l)}
+            label={`${names.item(l.itemId)} (${names.unit(l.itemId)})`}
+            {...(l.expiresOn ? { hint: `Kedaluwarsa ${formatDate(l.expiresOn)}` } : {})}
+          >
             <input
-              name={`item-${l.itemId}`}
+              name={lineKey(l)}
               type="number"
               inputMode="numeric"
               min={0}

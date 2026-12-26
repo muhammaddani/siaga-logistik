@@ -3,7 +3,7 @@ import { loadConfig } from './config.ts';
 import { createPool, migrate } from './lib/db.ts';
 
 const config = loadConfig();
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.timezone);
 const app = await buildApp(config, pool);
 pool.on('error', (error) => app.log.error(error, 'Koneksi database terputus'));
 

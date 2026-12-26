@@ -1,17 +1,17 @@
 import { ChangePasswordInput, LoginInput, Ok, User } from '@siaga/shared';
 import { appendAudit } from '../lib/audit.ts';
 import {
-  allow,
   createSession,
   currentUser,
   deleteSession,
   hashPassword,
   SESSION_COOKIE,
   SESSION_DAYS,
+  signedIn,
   verifyPassword,
 } from '../lib/auth.ts';
 import { first, transaction } from '../lib/db.ts';
-import { AppError, invalid } from '../lib/errors.ts';
+import { AppError, invalid, tooMany } from '../lib/errors.ts';
 import type { App, Context } from './types.ts';
 
 export function authRoutes(app: App, { pool, config }: Context) {
@@ -22,13 +22,23 @@ export function authRoutes(app: App, { pool, config }: Context) {
     secure: config.cookieSecure,
   } as const;
 
+  // Per akun, bukan hanya per alamat: satu posko sering berbagi satu sambungan internet.
+  const perAccount = app.createRateLimit({
+    max: 10,
+    timeWindow: '1 minute',
+    keyGenerator: (request) =>
+      `login:${request.ip}:${(request.body as { username: string }).username.toLowerCase()}`,
+  });
+
   app.post(
     '/auth/login',
     {
       schema: { tags: ['Akun'], body: LoginInput, response: { 200: Ok } },
-      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+      config: { rateLimit: { max: 100, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
+      const limit = await perAccount(request);
+      if (!limit.isAllowed && limit.isExceeded) throw tooMany();
       const { username, password } = request.body;
       const account = await first<{ id: number; hash: string }>(
         pool,
@@ -57,7 +67,7 @@ export function authRoutes(app: App, { pool, config }: Context) {
 
   app.get(
     '/auth/me',
-    { schema: { tags: ['Akun'], response: { 200: User } }, preHandler: allow(pool) },
+    { schema: { tags: ['Akun'], response: { 200: User } }, preHandler: signedIn(pool) },
     async (request) => currentUser(request),
   );
 
@@ -65,7 +75,7 @@ export function authRoutes(app: App, { pool, config }: Context) {
     '/auth/password',
     {
       schema: { tags: ['Akun'], body: ChangePasswordInput, response: { 200: Ok } },
-      preHandler: allow(pool),
+      preHandler: signedIn(pool),
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
@@ -78,10 +88,16 @@ export function authRoutes(app: App, { pool, config }: Context) {
       if (!(await verifyPassword(request.body.currentPassword, account?.hash))) {
         throw invalid('Kata sandi saat ini salah');
       }
+      if (request.body.newPassword === request.body.currentPassword) {
+        throw invalid('Kata sandi baru harus berbeda');
+      }
       const hash = await hashPassword(request.body.newPassword);
       // Semua sesi lama dicabut; perangkat ini langsung mendapat sesi baru.
       const token = await transaction(pool, async (tx) => {
-        await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
+        await tx.query(
+          'UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1',
+          [user.id, hash],
+        );
         await tx.query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
         const fresh = await createSession(tx, user.id);
         await appendAudit(tx, {

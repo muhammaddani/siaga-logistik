@@ -1,7 +1,7 @@
 import type { AuditVerification } from '@siaga/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { formatDateTime, formatNumber } from '../components/format.ts';
-import { Page } from '../components/ui.tsx';
+import { LoadMore, Page, Scroll } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { queries } from '../lib/store.ts';
 
@@ -9,7 +9,8 @@ const sentence = (action: string) =>
   action.charAt(0) + action.slice(1).toLowerCase().replaceAll('_', ' ');
 
 export function AuditPage() {
-  const { data: entries = [] } = useQuery(queries.audit);
+  const history = useInfiniteQuery(queries.audit);
+  const entries = history.data?.pages.flat() ?? [];
   const verify = useMutation({ mutationFn: () => api<AuditVerification>('/audit/verify') });
   const result = verify.data;
   return (
@@ -39,7 +40,7 @@ export function AuditPage() {
             Rantai rusak pada catatan #{result.brokenAt}. Jangan ubah database; segera selidiki.
           </p>
         )}
-        <div className="scroll">
+        <Scroll label="Jejak audit">
           <table>
             <thead>
               <tr>
@@ -75,7 +76,8 @@ export function AuditPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
+        <LoadMore query={history} />
       </section>
     </Page>
   );

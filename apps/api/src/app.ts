@@ -1,3 +1,4 @@
+import compress from '@fastify/compress';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -13,11 +14,12 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.ts';
 import type { Pool } from './lib/db.ts';
-import { AppError, forbidden } from './lib/errors.ts';
+import { AppError, forbidden, tooMany } from './lib/errors.ts';
 import { allocationRoutes } from './modules/allocation.ts';
 import { auditRoutes } from './modules/audit.ts';
 import { authRoutes } from './modules/auth.ts';
 import { masterRoutes } from './modules/master.ts';
+import { reportRoutes } from './modules/reports.ts';
 import { requestRoutes } from './modules/requests.ts';
 import { shipmentRoutes } from './modules/shipments.ts';
 import { stockRoutes } from './modules/stock.ts';
@@ -52,7 +54,8 @@ export async function buildApp(config: Config, pool: Pool) {
     const known = error.code ? PG_ERRORS[error.code] : undefined;
     if (known) return send(...known);
     if (error.statusCode === 429) {
-      return send(429, 'TERLALU_SERING', 'Terlalu banyak percobaan. Coba lagi sebentar.');
+      const { code, message } = tooMany();
+      return send(429, code, message);
     }
     if (error.statusCode && error.statusCode < 500) {
       return send(error.statusCode, 'PERMINTAAN_SALAH', error.message);
@@ -72,12 +75,14 @@ export async function buildApp(config: Config, pool: Pool) {
     },
     strictTransportSecurity: config.cookieSecure,
   });
+  // Penting di jaringan lemah: daftar stok besar menyusut lebih dari 90%.
+  await app.register(compress, { encodings: ['br', 'gzip'] });
   await app.register(cookie);
   await app.register(rateLimit, { max: 1000, timeWindow: '1 minute' });
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Siaga Logistik API', version: '0.1.0' },
+      info: { title: 'Siaga Logistik API', version: '0.2.0' },
     },
     transform: jsonSchemaTransform,
   });
@@ -110,6 +115,7 @@ export async function buildApp(config: Config, pool: Pool) {
       requestRoutes(api, context);
       allocationRoutes(api, context);
       shipmentRoutes(api, context);
+      reportRoutes(api, context);
       auditRoutes(api, context);
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },

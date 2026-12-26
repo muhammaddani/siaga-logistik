@@ -10,7 +10,7 @@ import type {
   User,
   UserAccount,
 } from '@siaga/shared';
-import { QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
+import { infiniteQueryOptions, QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import type { Persister } from '@tanstack/react-query-persist-client';
 import { del, get, set, update } from 'idb-keyval';
 import { ApiFailure, api, NetworkFailure } from './api.ts';
@@ -47,17 +47,28 @@ export const persistOptions = {
 const resource = <T>(name: string, path = `/${name}`) =>
   queryOptions({ queryKey: [name], queryFn: () => api<T>(path) });
 
+const PAGE = 100;
+/** Riwayat panjang: halaman berikutnya diambil dari id terkecil halaman sebelumnya. */
+const history = <T extends { id: number }>(name: string, path = `/${name}`) =>
+  infiniteQueryOptions({
+    queryKey: [name],
+    queryFn: ({ pageParam }) => api<T[]>(pageParam ? `${path}?before=${pageParam}` : path),
+    initialPageParam: 0,
+    getNextPageParam: (page) => (page.length < PAGE ? undefined : page.at(-1)?.id),
+    refetchInterval: false,
+  });
+
 export const queries = {
   me: resource<User>('me', '/auth/me'),
   locations: resource<Location[]>('locations'),
   items: resource<Item[]>('items'),
   stock: resource<StockRow[]>('stock'),
-  movements: resource<Movement[]>('movements', '/stock/movements'),
+  movements: history<Movement>('movements', '/stock/movements'),
   requests: resource<AidRequest[]>('requests'),
   shipments: resource<Shipment[]>('shipments'),
   plan: resource<Plan>('plan', '/allocation/plan'),
   users: resource<UserAccount[]>('users'),
-  audit: resource<AuditEntry[]>('audit'),
+  audit: history<AuditEntry>('audit'),
 };
 
 export function useMe(): User {
@@ -77,6 +88,7 @@ export function useNames() {
     items,
     location: (id: number) => locationById.get(id)?.name ?? `Lokasi #${id}`,
     item: (id: number) => itemById.get(id)?.name ?? `Barang #${id}`,
+    activeLocations: locations.filter((l) => l.active),
     unit: (id: number) => itemById.get(id)?.unit ?? '',
   };
 }

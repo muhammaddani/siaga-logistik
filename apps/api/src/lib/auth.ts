@@ -48,7 +48,7 @@ const findUser = (db: Queryable, token: string) =>
   first<User>(
     db,
     `SELECT u.id, u.username, u.name, u.role, u.location_id AS "locationId",
-            l.name AS "locationName"
+            l.name AS "locationName", u.must_change_password AS "mustChangePassword"
      FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN locations l ON l.id = u.location_id
      WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active`,
     [hashToken(token)],
@@ -60,15 +60,24 @@ declare module 'fastify' {
   }
 }
 
-/** preHandler: wajib masuk, dan bila `roles` diisi, wajib salah satu peran itu. */
-export const allow =
-  (pool: Pool, ...roles: Role[]) =>
-  async (request: FastifyRequest, _reply: FastifyReply) => {
+/** preHandler: wajib masuk. Tetap terbuka bagi yang belum mengganti kata sandi awalnya. */
+export const signedIn =
+  (pool: Pool) =>
+  async (request: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     const token = request.cookies[SESSION_COOKIE];
     const user = token ? await findUser(pool, token) : undefined;
     if (!user) throw unauthorized();
-    if (roles.length > 0 && !roles.includes(user.role)) throw forbidden();
     request.user = user;
+  };
+
+/** preHandler: wajib masuk, dan bila `roles` diisi, wajib salah satu peran itu. */
+export const allow =
+  (pool: Pool, ...roles: Role[]) =>
+  async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    await signedIn(pool)(request, reply);
+    const user = currentUser(request);
+    if (user.mustChangePassword) throw forbidden('Ganti kata sandi awal Anda lebih dulu');
+    if (roles.length > 0 && !roles.includes(user.role)) throw forbidden();
   };
 
 export function currentUser(request: FastifyRequest): User {

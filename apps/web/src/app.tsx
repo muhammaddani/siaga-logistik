@@ -9,8 +9,10 @@ import { AccountPage } from './pages/account.tsx';
 import { AllocationPage } from './pages/allocation.tsx';
 import { AuditPage } from './pages/audit.tsx';
 import { LoginPage } from './pages/login.tsx';
+import { ManifestPage } from './pages/manifest.tsx';
 import { MasterPage } from './pages/master.tsx';
 import { OverviewPage } from './pages/overview.tsx';
+import { ReportsPage } from './pages/reports.tsx';
 import { RequestsPage } from './pages/requests.tsx';
 import { ShipmentsPage } from './pages/shipments.tsx';
 import { StockPage } from './pages/stock.tsx';
@@ -35,6 +37,7 @@ const SECTIONS: Section[] = [
   { path: '/alokasi', label: 'Alokasi', roles: CENTRAL, element: <AllocationPage /> },
   { path: '/pengiriman', label: 'Pengiriman', roles: EVERYONE, element: <ShipmentsPage /> },
   { path: '/stok', label: 'Stok', roles: EVERYONE, element: <StockPage /> },
+  { path: '/laporan', label: 'Laporan', roles: EVERYONE, element: <ReportsPage /> },
   { path: '/data-induk', label: 'Data induk', roles: CENTRAL, element: <MasterPage /> },
   { path: '/audit', label: 'Audit', roles: CENTRAL, element: <AuditPage /> },
   { path: '/akun', label: 'Akun', roles: EVERYONE, element: <AccountPage /> },
@@ -67,7 +70,10 @@ function Shell({ user, offline }: { user: User; offline: boolean }) {
     };
   }, [user.id, hasWaiting]);
 
-  const sections = SECTIONS.filter((section) => section.roles.includes(user.role));
+  const sections = SECTIONS.filter(
+    ({ roles, path }) =>
+      roles.includes(user.role) && (!user.mustChangePassword || path === '/akun'),
+  );
   return (
     <div className="shell">
       <header className="topbar">
@@ -91,6 +97,11 @@ function Shell({ user, offline }: { user: User; offline: boolean }) {
           {hasWaiting && `${waiting.length} catatan menunggu dikirim.`}
         </p>
       )}
+      {user.mustChangePassword && (
+        <p className="banner" role="status">
+          Kata sandi Anda dibuatkan admin. Ganti dulu di bawah ini sebelum mulai bekerja.
+        </p>
+      )}
       {outbox
         .filter((entry) => entry.error)
         .map((entry) => (
@@ -110,7 +121,13 @@ function Shell({ user, offline }: { user: User; offline: boolean }) {
           {sections.map((s) => (
             <Route key={s.path} path={s.path} element={s.element} />
           ))}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          {!user.mustChangePassword && (
+            <Route path="/pengiriman/:id/surat-jalan" element={<ManifestPage />} />
+          )}
+          <Route
+            path="*"
+            element={<Navigate to={user.mustChangePassword ? '/akun' : '/'} replace />}
+          />
         </Routes>
       </main>
     </div>

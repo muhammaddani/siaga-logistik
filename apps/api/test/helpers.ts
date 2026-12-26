@@ -16,18 +16,18 @@ export async function startTestApp() {
     DATABASE_URL: TEST_URL,
     LOG_LEVEL: 'silent',
   });
-  const pool = createPool(config.databaseUrl);
+  const pool = createPool(config.databaseUrl, config.timezone);
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
   await migrate(pool, config.migrationsDir);
   await seedDemo(pool);
   const app = await buildApp(config, pool);
   await app.ready();
 
-  const login = async (username: string) => {
+  const login = async (username: string, password = DEMO_PASSWORD) => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/auth/login',
-      payload: { username, password: DEMO_PASSWORD },
+      payload: { username, password },
     });
     const cookie = response.cookies[0];
     if (!cookie) throw new Error(`Gagal masuk sebagai ${username}: ${response.body}`);
@@ -68,7 +68,8 @@ export async function balance(pool: Pool, locationId: number, itemId: number) {
   return (
     (await first<{ onHand: number; reserved: number }>(
       pool,
-      `SELECT on_hand AS "onHand", reserved FROM stock_balances WHERE location_id = $1 AND item_id = $2`,
+      `SELECT sum(on_hand)::int AS "onHand", sum(reserved)::int AS reserved FROM stock_balances
+       WHERE location_id = $1 AND item_id = $2 HAVING count(*) > 0`,
       [locationId, itemId],
     )) ?? { onHand: 0, reserved: 0 }
   );

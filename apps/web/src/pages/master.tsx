@@ -1,13 +1,18 @@
-import type { Role, UserAccount } from '@siaga/shared';
+import type { Item, Location, Role, UserAccount } from '@siaga/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { formatNumber } from '../components/format.ts';
 import {
   Badge,
   CommandForm,
+  EditButton,
   Field,
   integer,
+  matches,
   Outcome,
   Page,
+  Scroll,
+  SearchBox,
   text,
   useCommand,
 } from '../components/ui.tsx';
@@ -29,6 +34,8 @@ export function MasterPage() {
         <ItemForm />
         {me.role === 'ADMIN' && <UserForm />}
       </div>
+      <Locations />
+      <Items />
       {me.role === 'ADMIN' && <Users />}
     </Page>
   );
@@ -91,40 +98,215 @@ function LocationForm() {
   );
 }
 
+const itemBody = (form: FormData) => ({
+  sku: text(form, 'sku').toUpperCase(),
+  name: text(form, 'name'),
+  unit: text(form, 'unit'),
+  perPersonPerDay: text(form, 'need') ? Number(text(form, 'need')) : null,
+  tracksExpiry: form.has('tracksExpiry'),
+});
+
+const ItemFields = ({ item }: { item?: Item }) => (
+  <>
+    <Field label="Kode" hint="Huruf, angka, dan strip">
+      <input name="sku" required pattern="[A-Za-z0-9\-]{2,30}" defaultValue={item?.sku} />
+    </Field>
+    <Field label="Nama">
+      <input name="name" required maxLength={100} defaultValue={item?.name} />
+    </Field>
+    <Field label="Satuan" hint="Tidak bisa diubah setelah barang dipakai">
+      <input
+        name="unit"
+        required
+        maxLength={20}
+        placeholder="kg, liter, lembar"
+        defaultValue={item?.unit}
+      />
+    </Field>
+    <Field label="Kebutuhan per orang per hari" hint="Kosongkan untuk barang tahan lama">
+      <input
+        name="need"
+        type="number"
+        step="0.0001"
+        min={0.0001}
+        max={1000}
+        defaultValue={item?.perPersonPerDay ?? undefined}
+      />
+    </Field>
+    <label className="check">
+      <input name="tracksExpiry" type="checkbox" defaultChecked={item?.tracksExpiry ?? true} />
+      Punya tanggal kedaluwarsa
+    </label>
+  </>
+);
+
 const ItemForm = () => (
   <section className="card">
     <h2>Tambah barang</h2>
     <CommandForm
       submit="Tambah barang"
       success="Barang ditambahkan."
-      build={(form) => ({
-        path: '/items',
-        body: {
-          sku: text(form, 'sku').toUpperCase(),
-          name: text(form, 'name'),
-          unit: text(form, 'unit'),
-          perPersonPerDay: text(form, 'need') ? Number(text(form, 'need')) : null,
-        },
-      })}
+      build={(form) => ({ path: '/items', body: itemBody(form) })}
     >
-      <Field label="Kode" hint="Huruf, angka, dan strip">
-        <input name="sku" required pattern="[A-Za-z0-9\-]{2,30}" />
-      </Field>
-      <Field label="Nama">
-        <input name="name" required maxLength={100} />
-      </Field>
-      <Field label="Satuan">
-        <input name="unit" required maxLength={20} placeholder="kg, liter, lembar" />
-      </Field>
-      <Field label="Kebutuhan per orang per hari" hint="Kosongkan untuk barang tahan lama">
-        <input name="need" type="number" step="0.0001" min={0.0001} max={1000} />
-      </Field>
+      <ItemFields />
     </CommandForm>
   </section>
 );
 
-function UserForm() {
+function Items() {
+  const { items } = useNames();
+  return (
+    <section className="card">
+      <h2>Daftar barang</h2>
+      <Scroll label="Daftar barang" tall>
+        <table>
+          <thead>
+            <tr>
+              <th>Barang</th>
+              <th>Satuan</th>
+              <th className="num">Per orang per hari</th>
+              <th>Kedaluwarsa</th>
+              <th>
+                <span className="hidden">Tindakan</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id}>
+                <th scope="row">
+                  {i.name}
+                  <small>{i.sku}</small>
+                </th>
+                <td>{i.unit}</td>
+                <td className="num">{i.perPersonPerDay?.toLocaleString('id-ID') ?? '–'}</td>
+                <td>{i.tracksExpiry ? 'Dicatat' : 'Tidak'}</td>
+                <td className="num">
+                  <EditButton label="Ubah" title={`Ubah ${i.name}`}>
+                    {(close) => (
+                      <CommandForm
+                        submit="Simpan"
+                        success="Tersimpan."
+                        onDone={close}
+                        build={(form) => ({ path: `/items/${i.id}`, body: itemBody(form) })}
+                      >
+                        <ItemFields item={i} />
+                      </CommandForm>
+                    )}
+                  </EditButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Scroll>
+    </section>
+  );
+}
+
+function Locations() {
   const { locations } = useNames();
+  const [search, setSearch] = useState('');
+  const shown = locations.filter((l) => matches(search, l.name, l.address, l.type));
+  return (
+    <section className="card">
+      <h2>Daftar lokasi</h2>
+      <SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau alamat" />
+      <Scroll label="Daftar lokasi" tall>
+        <table>
+          <thead>
+            <tr>
+              <th>Lokasi</th>
+              <th>Jenis</th>
+              <th className="num">Pengungsi</th>
+              <th>Status</th>
+              <th>
+                <span className="hidden">Tindakan</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((l) => (
+              <tr key={l.id}>
+                <th scope="row">
+                  {l.name}
+                  <small>{l.address}</small>
+                </th>
+                <td>{l.type === 'POSKO' ? 'Posko' : 'Gudang'}</td>
+                <td className="num">{l.type === 'POSKO' ? formatNumber(l.population) : '–'}</td>
+                <td>
+                  <Badge value={l.active ? ['Aktif', 'good'] : ['Ditutup', 'muted']} />
+                </td>
+                <td className="num">
+                  <EditButton label="Ubah" title={`Ubah ${l.name}`}>
+                    {(close) => <LocationEdit location={l} close={close} />}
+                  </EditButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Scroll>
+    </section>
+  );
+}
+
+const LocationEdit = ({ location: l, close }: { location: Location; close: () => void }) => (
+  <CommandForm
+    submit="Simpan"
+    success="Tersimpan."
+    onDone={close}
+    build={(form) => ({
+      path: `/locations/${l.id}`,
+      body: {
+        name: text(form, 'name'),
+        address: text(form, 'address'),
+        lat: integer(form, 'lat'),
+        lng: integer(form, 'lng'),
+        active: form.has('active'),
+      },
+    })}
+  >
+    <Field label="Nama">
+      <input name="name" required maxLength={100} defaultValue={l.name} />
+    </Field>
+    <Field label="Alamat">
+      <input name="address" required maxLength={200} defaultValue={l.address} />
+    </Field>
+    <div className="grid">
+      <Field label="Lintang">
+        <input
+          name="lat"
+          type="number"
+          step="any"
+          min={-90}
+          max={90}
+          required
+          defaultValue={l.lat}
+        />
+      </Field>
+      <Field label="Bujur">
+        <input
+          name="lng"
+          type="number"
+          step="any"
+          min={-180}
+          max={180}
+          required
+          defaultValue={l.lng}
+        />
+      </Field>
+    </div>
+    <label className="check">
+      <input name="active" type="checkbox" defaultChecked={l.active} />
+      Lokasi masih aktif
+    </label>
+    <small>Lokasi bisa ditutup setelah stok, permintaan, dan pengirimannya selesai.</small>
+  </CommandForm>
+);
+
+function UserForm() {
+  const { activeLocations } = useNames();
   const [role, setRole] = useState<Role>('POSKO');
   const field = role === 'GUDANG' || role === 'POSKO';
   return (
@@ -150,7 +332,10 @@ function UserForm() {
         <Field label="Nama pengguna">
           <input name="username" required autoComplete="off" autoCapitalize="none" />
         </Field>
-        <Field label="Kata sandi awal" hint="Minimal 10 karakter">
+        <Field
+          label="Kata sandi awal"
+          hint="Minimal 10 karakter. Pengguna wajib menggantinya saat pertama masuk"
+        >
           <input
             name="password"
             type="password"
@@ -172,7 +357,7 @@ function UserForm() {
           <Field label="Lokasi tugas">
             <select name="locationId" required defaultValue="">
               <option value="">Pilih lokasi</option>
-              {locations
+              {activeLocations
                 .filter((l) => l.type === role)
                 .map((l) => (
                   <option key={l.id} value={l.id}>
@@ -197,7 +382,7 @@ function Users() {
     <section className="card">
       <h2>Pengguna</h2>
       <Outcome command={toggle} />
-      <div className="scroll">
+      <Scroll label="Daftar pengguna">
         <table>
           <thead>
             <tr>
@@ -205,7 +390,9 @@ function Users() {
               <th>Peran</th>
               <th>Lokasi</th>
               <th>Status</th>
-              <th />
+              <th>
+                <span className="hidden">Tindakan</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -222,21 +409,45 @@ function Users() {
                 </td>
                 <td>
                   {u.id !== me.id && (
-                    <button
-                      type="button"
-                      className="quiet"
-                      disabled={toggle.isPending}
-                      onClick={() => setActive(u)}
-                    >
-                      {u.active ? 'Nonaktifkan' : 'Aktifkan'}
-                    </button>
+                    <span className="actions">
+                      <EditButton label="Reset sandi" title={`Reset sandi ${u.name}`}>
+                        {() => (
+                          <CommandForm
+                            submit="Buat kata sandi baru"
+                            success="Kata sandi diganti dan semua perangkat pengguna dikeluarkan. Sampaikan langsung kepada orangnya."
+                            build={(form) => ({
+                              path: `/users/${u.id}/password`,
+                              body: { password: String(form.get('password')) },
+                            })}
+                          >
+                            <Field label="Kata sandi sementara" hint="Minimal 10 karakter">
+                              <input
+                                name="password"
+                                type="password"
+                                minLength={10}
+                                required
+                                autoComplete="new-password"
+                              />
+                            </Field>
+                          </CommandForm>
+                        )}
+                      </EditButton>
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={toggle.isPending}
+                        onClick={() => setActive(u)}
+                      >
+                        {u.active ? 'Nonaktifkan' : 'Aktifkan'}
+                      </button>
+                    </span>
                   )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroll>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "siaga-logistik",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -20,6 +20,7 @@
     "db:seed": "pnpm --filter @siaga/api db:seed"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.0.0",

@@ -2,7 +2,7 @@
 
 Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipakai petugas lapangan saat tidak ada sinyal.
 
-**English.** An open-source relief logistics system: multi-warehouse stock, explainable allocation, chain-of-custody shipments, offline-first field app, and a tamper-evident audit log. The interface is in Indonesian.
+**English.** An open-source relief logistics system: multi-warehouse stock, explainable allocation, first-expired-first-out batches, chain-of-custody shipments, offline-first field app, and a tamper-evident audit log. The interface is in Indonesian.
 
 ![Usulan alokasi dengan alasan prioritas](docs/alokasi.png)
 
@@ -12,9 +12,12 @@ Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipa
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | Bantuan menumpuk di satu posko, kosong di posko lain | Usulan alokasi memakai urgensi, sisa hari stok, dan porsi kelompok rentan. Skornya dirinci, dan keputusan tetap di koordinator |
 | Barang yang sama dijanjikan ke dua posko             | Stok dikunci saat alokasi disetujui, dan dijaga oleh aturan di database                                                        |
+| Makanan dan obat basi di gudang                      | Stok dicatat per tanggal kedaluwarsa. Yang lebih dulu kedaluwarsa keluar lebih dulu, dan yang sudah lewat tidak bisa dikirim   |
 | Barang berkurang di jalan tanpa penjelasan           | Penerima menghitung sendiri. Selisih wajib dijelaskan dan kembali menjadi sisa kebutuhan                                       |
 | Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                     |
 | Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                      |
+
+Ada juga daftar "perlu tindakan" untuk tiap peran, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
 
 Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**. Lihat [batasannya](#batasan).
 
@@ -61,11 +64,11 @@ pnpm db:seed      # migrasi dan data contoh
 pnpm dev          # web di http://localhost:5173, API di :3000
 ```
 
-| Perintah                      | Isi                                                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`                   | Tes unit, tes sifat (property-based), dan tes API terhadap PostgreSQL sungguhan. **Menghapus isi `siaga_test`** |
-| `pnpm build && pnpm test:e2e` | Alur penuh di browser, termasuk mode tanpa sinyal. Perlu database kosong `siaga_e2e`                            |
-| `pnpm lint`, `pnpm typecheck` | Gaya kode dan tipe                                                                                              |
+| Perintah                      | Isi                                                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                   | Tes unit, tes sifat (property-based), dan tes API terhadap PostgreSQL sungguhan. **Menghapus isi `siaga_test`**   |
+| `pnpm build && pnpm test:e2e` | Alur penuh di browser, mode tanpa sinyal, dan pemeriksaan otomatis WCAG 2.2 AA. Perlu database kosong `siaga_e2e` |
+| `pnpm lint`, `pnpm typecheck` | Gaya kode dan tipe                                                                                                |
 
 ```
 apps/api         API Fastify, migrasi SQL, dan CLI
@@ -86,14 +89,17 @@ Keputusan teknis dan alasannya ada di [docs/arsitektur.md](docs/arsitektur.md). 
    ```
 
    Isi variabel `ADMIN_PASSWORD` di terminal lebih dulu, lalu ganti kata sandinya setelah masuk.
-4. Jadwalkan `pg_dump` ke tempat lain dan **uji pemulihannya**.
-5. Simpan hash terakhir dari halaman Audit di luar sistem secara berkala.
+4. Jadwalkan `scripts/cadangkan.sh`, salin hasilnya ke tempat lain, dan **uji pemulihannya** dengan `scripts/pulihkan.sh`.
+5. Atur `APP_TIMEZONE` bila di luar WIB (`Asia/Makassar` atau `Asia/Jayapura`).
+6. Simpan hash terakhir dari halaman Audit di luar sistem secara berkala.
 
 ## Batasan
 
 - Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Angkanya ada di [`allocation.ts`](packages/shared/src/allocation.ts).
 - Jarak dihitung garis lurus, belum memperhitungkan jalan putus.
-- Belum ada tanggal kedaluwarsa per batch, foto bukti serah terima, atau notifikasi.
+- Pembagian di posko dianggap mengambil stok yang lebih dulu kedaluwarsa. Bila di lapangan berbeda, samakan lewat hitung fisik.
+- Belum ada foto bukti serah terima, notifikasi ke ponsel, atau pemindaian kode batang.
+- Pemeriksaan aksesibilitas baru otomatis, belum diuji dengan pengguna pembaca layar.
 - Satu pemasangan untuk satu operasi tanggap darurat.
 - Jejak audit mendeteksi perubahan di tengah rantai. Pemotongan bagian akhir, atau penulisan ulang seluruh rantai oleh pemegang akses database, hanya ketahuan bila hash terakhir disimpan di luar sistem.
 

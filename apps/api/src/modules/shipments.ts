@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { appendAudit } from '../lib/audit.ts';
 import { allow, assertLocation, currentUser } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
-import { first, rows, type Tx } from '../lib/db.ts';
+import { expiry, first, rows, type Tx } from '../lib/db.ts';
 import { conflict, forbidden, invalid, notFound } from '../lib/errors.ts';
 import { changeStock } from '../lib/stock.ts';
 import { closeIfFulfilled } from './requests.ts';
@@ -47,10 +47,14 @@ async function lockShipment(
   return row;
 }
 
+const batchKey = (l: { itemId: number; expiresOn: string | null }) => `${l.itemId}:${l.expiresOn}`;
+
 const shipmentLines = (tx: Tx, id: number) =>
-  rows<{ itemId: number; quantity: number }>(
+  rows<{ itemId: number; expiresOn: string | null; quantity: number; expired: boolean }>(
     tx,
-    'SELECT item_id AS "itemId", quantity FROM shipment_lines WHERE shipment_id = $1',
+    `SELECT item_id AS "itemId", ${expiry('expires_on')} AS "expiresOn", quantity,
+            expires_on <= CURRENT_DATE AS expired
+     FROM shipment_lines WHERE shipment_id = $1`,
     [id],
   );
 
@@ -76,8 +80,9 @@ export function shipmentRoutes(app: App, { pool }: Context) {
                 s.receiver_name AS "receiverName", s.receipt_note AS "receiptNote",
                 s.created_at AS "createdAt", s.dispatched_at AS "dispatchedAt",
                 s.received_at AS "receivedAt",
-                (SELECT json_agg(json_build_object('itemId', item_id, 'quantity', quantity,
-                                                   'received', received) ORDER BY item_id)
+                (SELECT json_agg(json_build_object('itemId', item_id,
+                          'expiresOn', ${expiry('expires_on')}, 'quantity', quantity,
+                                                   'received', received) ORDER BY item_id, expires_on)
                  FROM shipment_lines WHERE shipment_id = s.id) AS lines
          FROM visible s ORDER BY s.id DESC`,
         [currentUser(request).locationId],
@@ -101,6 +106,9 @@ export function shipmentRoutes(app: App, { pool }: Context) {
         const { driverName, vehicle } = request.body;
         const s = await lockShipment(tx, request.params.id, 'DISIAPKAN', 'warehouseId', user);
         const lines = await shipmentLines(tx, s.id);
+        if (lines.some((l) => l.expired)) {
+          throw conflict('Ada barang yang sudah kedaluwarsa. Minta koordinator membatalkannya.');
+        }
         await tx.query(
           `UPDATE shipments SET status = 'DI_JALAN', driver_name = $2, vehicle = $3,
                   dispatched_by = $4, dispatched_at = now() WHERE id = $1`,
@@ -111,6 +119,7 @@ export function shipmentRoutes(app: App, { pool }: Context) {
           lines.map((l) => ({
             locationId: s.warehouseId,
             itemId: l.itemId,
+            expiresOn: l.expiresOn,
             onHand: -l.quantity,
             reserved: -l.quantity,
           })),
@@ -147,12 +156,15 @@ export function shipmentRoutes(app: App, { pool }: Context) {
         if (s.dispatchedBy === user.id) {
           throw forbidden('Yang memberangkatkan barang tidak boleh mengonfirmasi penerimaannya');
         }
-        const received = new Map(request.body.lines.map((l) => [l.itemId, l.received]));
+        const received = new Map(request.body.lines.map((l) => [batchKey(l), l.received]));
         const sent = await shipmentLines(tx, s.id);
-        if (received.size !== sent.length || sent.some((l) => !received.has(l.itemId))) {
+        if (received.size !== sent.length || sent.some((l) => !received.has(batchKey(l)))) {
           throw invalid('Isi jumlah diterima untuk setiap barang yang dikirim');
         }
-        const lines = sent.map((l) => ({ ...l, received: received.get(l.itemId) ?? 0 }));
+        const lines = sent.map(({ expired: _, ...l }) => ({
+          ...l,
+          received: received.get(batchKey(l)) ?? 0,
+        }));
         if (lines.some((l) => l.received > l.quantity)) {
           throw invalid('Jumlah diterima tidak boleh melebihi yang dikirim');
         }
@@ -162,8 +174,9 @@ export function shipmentRoutes(app: App, { pool }: Context) {
         await tx.query('SELECT 1 FROM requests WHERE id = $1 FOR UPDATE', [s.requestId]);
         for (const l of lines) {
           await tx.query(
-            'UPDATE shipment_lines SET received = $3 WHERE shipment_id = $1 AND item_id = $2',
-            [s.id, l.itemId, l.received],
+            `UPDATE shipment_lines SET received = $4
+             WHERE shipment_id = $1 AND item_id = $2 AND expires_on = coalesce($3::date, 'infinity')`,
+            [s.id, l.itemId, l.expiresOn, l.received],
           );
         }
         await tx.query(
@@ -179,6 +192,7 @@ export function shipmentRoutes(app: App, { pool }: Context) {
             .map((l) => ({
               locationId: s.poskoId,
               itemId: l.itemId,
+              expiresOn: l.expiresOn,
               onHand: l.received,
               reserved: 0,
             })),
@@ -216,6 +230,7 @@ export function shipmentRoutes(app: App, { pool }: Context) {
           lines.map((l) => ({
             locationId: s.warehouseId,
             itemId: l.itemId,
+            expiresOn: l.expiresOn,
             onHand: 0,
             reserved: -l.quantity,
           })),

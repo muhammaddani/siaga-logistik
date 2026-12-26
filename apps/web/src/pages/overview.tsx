@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { coverageTone, formatNumber } from '../components/format.ts';
-import { Badge, CommandForm, Empty, Field, integer, Page } from '../components/ui.tsx';
+import { Tasks } from '../components/tasks.tsx';
+import { Badge, CommandForm, Empty, Field, integer, Page, Scroll } from '../components/ui.tsx';
 import { queries, useMe, useNames } from '../lib/store.ts';
 
 export function OverviewPage() {
@@ -27,6 +28,7 @@ export function OverviewPage() {
         <Tile to="/pengiriman" label="Di jalan" value={count('DI_JALAN')} />
         <Tile to="/pengiriman" label="Tiba dengan selisih" value={discrepancies} />
       </ul>
+      <Tasks />
       {me.role !== 'GUDANG' && <Coverage />}
       {me.role === 'POSKO' && <PopulationForm />}
     </Page>
@@ -63,12 +65,13 @@ function Coverage() {
       <h2>Ketahanan stok</h2>
       <p className="intro">
         Berapa hari stok di tangan cukup untuk pengungsi saat ini.
-        {!single && ' Yang paling genting di atas.'} Kiriman yang belum tiba tidak dihitung.
+        {!single && ' Yang paling genting di atas.'} Kiriman yang belum tiba dan barang kedaluwarsa
+        tidak dihitung.
       </p>
       {poskos.length === 0 ? (
         <Empty>Belum ada posko dengan jumlah pengungsi.</Empty>
       ) : (
-        <div className="scroll">
+        <Scroll label="Ketahanan stok">
           <table>
             <thead>
               <tr>
@@ -96,7 +99,7 @@ function Coverage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Scroll>
       )}
     </section>
   );

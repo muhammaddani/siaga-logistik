@@ -5,7 +5,7 @@ import { createPool, migrate } from './lib/db.ts';
 import { DEMO_PASSWORD, seedDemo } from './seed.ts';
 
 const config = loadConfig();
-const pool = createPool(config.databaseUrl);
+const pool = createPool(config.databaseUrl, config.timezone);
 const [command, username, name] = process.argv.slice(2);
 
 try {

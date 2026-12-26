@@ -68,12 +68,13 @@ export function requestRoutes(app: App, { pool }: Context) {
       const { poskoId, urgency, note, lines } = request.body;
       const result = await runCommand(pool, request, async (tx, user) => {
         assertLocation(user, poskoId);
-        const posko = await first<{ type: string }>(
+        // FOR SHARE: posko tidak bisa ditutup di tengah pencatatan.
+        const posko = await first(
           tx,
-          'SELECT type FROM locations WHERE id = $1',
+          `SELECT 1 FROM locations WHERE id = $1 AND type = 'POSKO' AND active FOR SHARE`,
           [poskoId],
         );
-        if (posko?.type !== 'POSKO') throw invalid('Permintaan hanya bisa dibuat untuk posko');
+        if (!posko) throw invalid('Permintaan hanya bisa dibuat untuk posko yang masih aktif');
         const id = await insertId(
           tx,
           `INSERT INTO requests (posko_id, urgency, note, created_by) VALUES ($1, $2, $3, $4)

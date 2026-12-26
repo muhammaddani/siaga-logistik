@@ -7,7 +7,9 @@ import {
   Item,
   Location,
   Ok,
+  ResetPasswordInput,
   SetActiveInput,
+  UpdateLocationInput,
   UpdatePopulationInput,
   UserAccount,
 } from '@siaga/shared';
@@ -16,7 +18,7 @@ import { appendAudit } from '../lib/audit.ts';
 import { allow, assertLocation, currentUser, hashPassword } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { first, insertId, rows, transaction } from '../lib/db.ts';
-import { invalid, notFound } from '../lib/errors.ts';
+import { conflict, invalid, notFound } from '../lib/errors.ts';
 import type { App, Context } from './types.ts';
 
 export function masterRoutes(app: App, { pool }: Context) {
@@ -29,7 +31,7 @@ export function masterRoutes(app: App, { pool }: Context) {
     () =>
       rows<Location>(
         pool,
-        `SELECT id, type, name, address, lat, lng, population, vulnerable
+        `SELECT id, type, name, address, lat, lng, population, vulnerable, active
          FROM locations ORDER BY type, name`,
       ),
   );
@@ -60,6 +62,59 @@ export function masterRoutes(app: App, { pool }: Context) {
       });
       return reply.code(201).send(result);
     },
+  );
+
+  app.post(
+    '/locations/:id',
+    {
+      schema: {
+        tags: ['Data induk'],
+        summary: 'Ubah atau tutup lokasi',
+        params: IdParams,
+        body: UpdateLocationInput,
+        response: { 200: Ok },
+      },
+      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
+    },
+    (request) =>
+      runCommand(pool, request, async (tx, user) => {
+        const { id } = request.params;
+        const after = request.body;
+        const before = await first<{ active: boolean }>(
+          tx,
+          'SELECT name, address, lat, lng, active FROM locations WHERE id = $1 FOR UPDATE',
+          [id],
+        );
+        if (!before) throw notFound('Lokasi');
+        if (before.active && !after.active) {
+          const busy = await first<{ stock: boolean; shipments: boolean; requests: boolean }>(
+            tx,
+            `SELECT EXISTS (SELECT 1 FROM stock_balances WHERE location_id = $1 AND on_hand > 0)
+                      AS stock,
+                    EXISTS (SELECT 1 FROM shipments WHERE $1 IN (warehouse_id, posko_id)
+                              AND status IN ('DISIAPKAN', 'DI_JALAN')) AS shipments,
+                    EXISTS (SELECT 1 FROM requests WHERE posko_id = $1 AND status = 'TERBUKA')
+                      AS requests`,
+            [id],
+          );
+          if (busy?.shipments) throw conflict('Masih ada pengiriman berjalan di lokasi ini');
+          if (busy?.requests) throw conflict('Masih ada permintaan terbuka dari lokasi ini');
+          if (busy?.stock) throw conflict('Masih ada stok tercatat di lokasi ini');
+        }
+        await tx.query(
+          `UPDATE locations SET name = $2, address = $3, lat = $4, lng = $5, active = $6
+           WHERE id = $1`,
+          [id, after.name, after.address, after.lat, after.lng, after.active],
+        );
+        await appendAudit(tx, {
+          actorId: user.id,
+          action: before.active && !after.active ? 'TUTUP_LOKASI' : 'UBAH_LOKASI',
+          entity: 'lokasi',
+          entityId: id,
+          detail: { before, after },
+        });
+        return { ok: true as const };
+      }),
   );
 
   app.post(
@@ -106,7 +161,8 @@ export function masterRoutes(app: App, { pool }: Context) {
     () =>
       rows<Item>(
         pool,
-        `SELECT id, sku, name, unit, per_person_per_day::float8 AS "perPersonPerDay"
+        `SELECT id, sku, name, unit, per_person_per_day::float8 AS "perPersonPerDay",
+                tracks_expiry AS "tracksExpiry"
          FROM items ORDER BY name`,
       ),
   );
@@ -122,9 +178,10 @@ export function masterRoutes(app: App, { pool }: Context) {
       const result = await runCommand(pool, request, async (tx, user) => {
         const id = await insertId(
           tx,
-          `INSERT INTO items (sku, name, unit, per_person_per_day) VALUES ($1, $2, $3, $4)
+          `INSERT INTO items (sku, name, unit, per_person_per_day, tracks_expiry)
+           VALUES ($1, $2, $3, $4, $5)
            RETURNING id`,
-          [item.sku, item.name, item.unit, item.perPersonPerDay],
+          [item.sku, item.name, item.unit, item.perPersonPerDay, item.tracksExpiry],
         );
         await appendAudit(tx, {
           actorId: user.id,
@@ -139,6 +196,57 @@ export function masterRoutes(app: App, { pool }: Context) {
     },
   );
 
+  app.post(
+    '/items/:id',
+    {
+      schema: {
+        tags: ['Data induk'],
+        summary: 'Ubah barang',
+        params: IdParams,
+        body: CreateItemInput,
+        response: { 200: Ok },
+      },
+      preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
+    },
+    (request) =>
+      runCommand(pool, request, async (tx, user) => {
+        const { id } = request.params;
+        const after = request.body;
+        const before = await first<{ unit: string; tracksExpiry: boolean }>(
+          tx,
+          `SELECT sku, name, unit, per_person_per_day::float8 AS "perPersonPerDay",
+                  tracks_expiry AS "tracksExpiry" FROM items WHERE id = $1 FOR UPDATE`,
+          [id],
+        );
+        if (!before) throw notFound('Barang');
+        // Mengganti satuan akan mengubah arti semua angka yang sudah tercatat.
+        if (before.unit !== after.unit || before.tracksExpiry !== after.tracksExpiry) {
+          const used = await first(
+            tx,
+            `SELECT 1 WHERE EXISTS (SELECT 1 FROM stock_movements WHERE item_id = $1)
+                         OR EXISTS (SELECT 1 FROM request_lines WHERE item_id = $1)`,
+            [id],
+          );
+          if (used) {
+            throw conflict('Satuan dan pencatatan kedaluwarsa tidak bisa diubah setelah dipakai');
+          }
+        }
+        await tx.query(
+          `UPDATE items SET sku = $2, name = $3, unit = $4, per_person_per_day = $5,
+                  tracks_expiry = $6 WHERE id = $1`,
+          [id, after.sku, after.name, after.unit, after.perPersonPerDay, after.tracksExpiry],
+        );
+        await appendAudit(tx, {
+          actorId: user.id,
+          action: 'UBAH_BARANG',
+          entity: 'barang',
+          entityId: id,
+          detail: { before, after },
+        });
+        return { ok: true as const };
+      }),
+  );
+
   app.get(
     '/users',
     {
@@ -148,7 +256,8 @@ export function masterRoutes(app: App, { pool }: Context) {
     () =>
       rows<UserAccount>(
         pool,
-        `SELECT u.id, u.username, u.name, u.role, u.active, u.location_id AS "locationId",
+        `SELECT u.id, u.username, u.name, u.role, u.active,
+                u.must_change_password AS "mustChangePassword", u.location_id AS "locationId",
                 l.name AS "locationName"
          FROM users u LEFT JOIN locations l ON l.id = u.location_id ORDER BY u.username`,
       ),
@@ -177,8 +286,8 @@ export function masterRoutes(app: App, { pool }: Context) {
         }
         const id = await insertId(
           tx,
-          `INSERT INTO users (username, name, role, location_id, password_hash)
-           VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+          `INSERT INTO users (username, name, role, location_id, password_hash, must_change_password)
+           VALUES ($1, $2, $3, $4, $5, true) RETURNING id`,
           [account.username, account.name, account.role, account.locationId, hash],
         );
         await appendAudit(tx, {
@@ -191,6 +300,42 @@ export function masterRoutes(app: App, { pool }: Context) {
         return { id };
       });
       return reply.code(201).send(result);
+    },
+  );
+
+  app.post(
+    '/users/:id/password',
+    {
+      schema: {
+        tags: ['Data induk'],
+        summary: 'Buatkan kata sandi baru dan keluarkan semua perangkat pengguna',
+        params: IdParams,
+        body: ResetPasswordInput,
+        response: { 200: Ok },
+      },
+      preHandler: allow(pool, 'ADMIN'),
+    },
+    async (request) => {
+      const user = currentUser(request);
+      const { id } = request.params;
+      if (id === user.id) throw invalid('Ganti kata sandi sendiri lewat halaman Akun');
+      const hash = await hashPassword(request.body.password);
+      await transaction(pool, async (tx) => {
+        const updated = await tx.query(
+          'UPDATE users SET password_hash = $2, must_change_password = true WHERE id = $1',
+          [id, hash],
+        );
+        if (updated.rowCount === 0) throw notFound('Pengguna');
+        await tx.query('DELETE FROM sessions WHERE user_id = $1', [id]);
+        await appendAudit(tx, {
+          actorId: user.id,
+          action: 'RESET_KATA_SANDI',
+          entity: 'pengguna',
+          entityId: id,
+          detail: {},
+        });
+      });
+      return { ok: true as const };
     },
   );
 

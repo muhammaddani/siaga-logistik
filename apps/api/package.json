@@ -1,6 +1,6 @@
 {
   "name": "@siaga/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "db:seed": "tsx src/cli.ts seed-demo"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.3",
     "@fastify/cookie": "^11.1.6",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.1",

@@ -32,6 +32,7 @@ const newItem = async (quantity: number) => {
     name: sku,
     unit: 'buah',
     perPersonPerDay: null,
+    tracksExpiry: false,
   });
   const itemId: number = created.json().id;
   if (quantity > 0) {
@@ -92,7 +93,7 @@ describe('perjalanan barang', () => {
 
     const early = await posko.post(`/shipments/${shipmentId}/receive`, {
       receiverName: 'Uji',
-      lines: [{ itemId, received: 80 }],
+      lines: [{ itemId, expiresOn: null, received: 80 }],
     });
     expect(early.statusCode).toBe(409);
 
@@ -104,7 +105,7 @@ describe('perjalanan barang', () => {
       posko.post(`/shipments/${shipmentId}/receive`, {
         receiverName: 'Uji',
         note,
-        lines: [{ itemId, received }],
+        lines: [{ itemId, expiresOn: null, received }],
       });
     expect((await receive(81, 'x')).statusCode).toBe(422);
     expect((await receive(70, '')).statusCode).toBe(422);
@@ -120,7 +121,7 @@ describe('perjalanan barang', () => {
     await gudang.post(`/shipments/${second}/dispatch`, dispatch);
     await posko.post(`/shipments/${second}/receive`, {
       receiverName: 'Uji',
-      lines: [{ itemId, received: 10 }],
+      lines: [{ itemId, expiresOn: null, received: 10 }],
     });
     expect((await requestOf(requestId))?.status).toBe('TERPENUHI');
   });
@@ -142,7 +143,7 @@ describe('perjalanan barang', () => {
     await koordinator.post(`/shipments/${id}/dispatch`, { driverName: 'A', vehicle: 'B' });
     const response = await koordinator.post(`/shipments/${id}/receive`, {
       receiverName: 'A',
-      lines: [{ itemId, received: 5 }],
+      lines: [{ itemId, expiresOn: null, received: 5 }],
     });
     expect(response.statusCode).toBe(403);
   });
@@ -254,6 +255,7 @@ describe('stok', () => {
     const response = await gudang.post('/stock/adjustments', {
       locationId: padang,
       itemId,
+      expiresOn: null,
       countedQuantity: 46,
       reason: 'Empat rusak',
     });
@@ -275,8 +277,8 @@ describe('integritas', () => {
   it('saldo selalu sama dengan jumlah seluruh pergerakan', async () => {
     const drift = await t.pool.query(
       `SELECT * FROM stock_balances b FULL JOIN
-         (SELECT location_id, item_id, sum(quantity) AS total FROM stock_movements GROUP BY 1, 2) m
-         USING (location_id, item_id)
+         (SELECT location_id, item_id, expires_on, sum(quantity) AS total
+          FROM stock_movements GROUP BY 1, 2, 3) m USING (location_id, item_id, expires_on)
        WHERE coalesce(b.on_hand, 0) <> coalesce(m.total, 0)`,
     );
     expect(drift.rows).toEqual([]);

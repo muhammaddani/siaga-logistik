@@ -1,15 +1,5 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
-
-async function signIn(browser: Browser, username: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto('/');
-  await page.getByLabel('Nama pengguna').fill(username);
-  await page.getByLabel('Kata sandi').fill('siaga-demo-2026');
-  await page.getByRole('button', { name: 'Masuk' }).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
-  return page;
-}
-const open = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click();
+import { expect, test } from '@playwright/test';
+import { open, signIn } from './helpers.ts';
 
 test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan selisih', async ({
   browser,
@@ -24,7 +14,7 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     await posko.waitForTimeout(1500);
     await posko.context().setOffline(true);
 
-    await posko.getByLabel('Urgensi').selectOption('KRITIS');
+    await posko.getByRole('combobox', { name: /^Urgensi/ }).selectOption('KRITIS');
     await posko.getByLabel('Nama barang').selectOption({ label: 'Selimut (lembar)' });
     await posko.getByLabel('Jumlah', { exact: true }).fill('40');
     await posko.getByRole('button', { name: 'Kirim permintaan' }).click();
@@ -78,6 +68,10 @@ test('bantuan berjalan dari permintaan tanpa sinyal sampai serah terima dengan s
     await card.getByLabel('Catatan').fill('Satu basah');
     await card.getByRole('button', { name: 'Konfirmasi diterima' }).click();
     await expect(card).toContainText('selisih 1');
+
+    await card.getByRole('link', { name: 'Surat jalan' }).click();
+    await expect(posko.getByRole('heading', { name: 'Berita Acara Serah Terima' })).toBeVisible();
+    await expect(posko.getByText('Penerima Uji')).toBeVisible();
   });
 
   await test.step('jejak audit utuh', async () => {

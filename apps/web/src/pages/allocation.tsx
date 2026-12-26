@@ -2,7 +2,7 @@ import type { Plan } from '@siaga/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatNumber } from '../components/format.ts';
-import { Empty, Outcome, Page, useCommand } from '../components/ui.tsx';
+import { Empty, Outcome, Page, Scroll, useCommand } from '../components/ui.tsx';
 import { queries, useNames } from '../lib/store.ts';
 
 type Line = Plan['lines'][number];
@@ -45,7 +45,7 @@ export function AllocationPage() {
           </Empty>
         )}
         {lines.length > 0 && (
-          <div className="scroll">
+          <Scroll label="Usulan alokasi">
             <table>
               <thead>
                 <tr>
@@ -91,7 +91,7 @@ export function AllocationPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Scroll>
         )}
         {plan && plan.unmet.length > 0 && (
           <p className="outcome warning">

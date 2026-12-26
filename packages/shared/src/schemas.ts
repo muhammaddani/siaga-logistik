@@ -13,12 +13,15 @@ export const MOVEMENT_KINDS = [
   'SERAH_TERIMA',
   'DISTRIBUSI',
   'PENYESUAIAN',
+  'PEMUSNAHAN',
 ] as const;
 
 const MAX_QUANTITY = 10_000_000;
 const id = z.number().int().positive();
 const quantity = z.number().int().positive().max(MAX_QUANTITY);
 const text = (max: number) => z.string().trim().min(1).max(max);
+/** Tanggal kedaluwarsa (YYYY-MM-DD), atau null untuk barang yang tidak kedaluwarsa. */
+const expiresOn = z.iso.date().nullable();
 const note = z.string().trim().max(500).default('');
 
 const uniqueItems = (lines: { itemId: number }[]) =>
@@ -31,6 +34,9 @@ const itemLines = z
   .max(50)
   .refine(uniqueItems, UNIQUE_ITEMS);
 
+const uniqueBatches = (lines: { itemId: number; expiresOn: string | null }[]) =>
+  new Set(lines.map((line) => `${line.itemId}:${line.expiresOn}`)).size === lines.length;
+
 export const IdParams = z.object({ id: z.coerce.number().int().positive() });
 
 export const LoginInput = z.object({ username: text(50), password: z.string().min(1).max(200) });
@@ -42,6 +48,7 @@ export const User = z.object({
   role: z.enum(ROLES),
   locationId: id.nullable(),
   locationName: z.string().nullable(),
+  mustChangePassword: z.boolean(),
 });
 
 export const CreateUserInput = z
@@ -62,6 +69,9 @@ export const CreateUserInput = z
   });
 
 export const UserAccount = User.extend({ active: z.boolean() });
+export const ResetPasswordInput = z.object({
+  password: z.string().min(10, 'Minimal 10 karakter').max(200),
+});
 export const SetActiveInput = z.object({ active: z.boolean() });
 export const ChangePasswordInput = z.object({
   currentPassword: z.string().min(1).max(200),
@@ -83,7 +93,14 @@ export const CreateLocationInput = z
     message: 'Kelompok rentan tidak boleh melebihi jumlah pengungsi',
     path: ['vulnerable'],
   });
-export const Location = z.object({ id, ...locationFields });
+export const Location = z.object({ id, ...locationFields, active: z.boolean() });
+export const UpdateLocationInput = z.object({
+  name: locationFields.name,
+  address: locationFields.address,
+  lat: locationFields.lat,
+  lng: locationFields.lng,
+  active: z.boolean(),
+});
 
 export const UpdatePopulationInput = z
   .object({ population: locationFields.population, vulnerable: locationFields.vulnerable })
@@ -101,6 +118,7 @@ const itemFields = {
   name: text(100),
   unit: text(20),
   perPersonPerDay: z.number().positive().max(1000).nullable(),
+  tracksExpiry: z.boolean(),
 };
 export const CreateItemInput = z.object(itemFields);
 export const Item = z.object({ id, ...itemFields });
@@ -109,30 +127,49 @@ export const ReceiveStockInput = z.object({
   locationId: id,
   source: text(150),
   note,
-  lines: itemLines,
+  lines: z
+    .array(z.object({ itemId: id, expiresOn: expiresOn.default(null), quantity }))
+    .min(1)
+    .max(50)
+    .refine(uniqueBatches, UNIQUE_ITEMS),
 });
 export const DistributeInput = z.object({ locationId: id, note, lines: itemLines });
 export const AdjustStockInput = z.object({
   locationId: id,
   itemId: id,
+  expiresOn,
   /** Hasil hitung fisik, bukan selisih. */
   countedQuantity: z.number().int().min(0).max(MAX_QUANTITY),
+  reason: text(300),
+});
+
+export const DisposeInput = z.object({
+  locationId: id,
+  itemId: id,
+  expiresOn,
+  quantity,
   reason: text(300),
 });
 
 export const StockRow = z.object({
   locationId: id,
   itemId: id,
+  /** Seluruh stok fisik, termasuk yang sudah kedaluwarsa. */
   onHand: z.number().int(),
+  /** Bagian yang belum kedaluwarsa. */
+  usable: z.number().int(),
   reserved: z.number().int(),
   inbound: z.number().int(),
+  /** Dihitung dari `usable`. */
   coverageDays: z.number().nullable(),
+  batches: z.array(z.object({ expiresOn, onHand: z.number().int(), reserved: z.number().int() })),
 });
 
 export const Movement = z.object({
   id,
   locationId: id,
   itemId: id,
+  expiresOn,
   kind: z.enum(MOVEMENT_KINDS),
   quantity: z.number().int(),
   note: z.string(),
@@ -208,7 +245,12 @@ export const Shipment = z.object({
   dispatchedAt: z.string().nullable(),
   receivedAt: z.string().nullable(),
   lines: z.array(
-    z.object({ itemId: id, quantity: z.number().int(), received: z.number().int().nullable() }),
+    z.object({
+      itemId: id,
+      expiresOn,
+      quantity: z.number().int(),
+      received: z.number().int().nullable(),
+    }),
   ),
 });
 
@@ -217,10 +259,43 @@ export const ReceiveShipmentInput = z.object({
   receiverName: text(100),
   note,
   lines: z
-    .array(z.object({ itemId: id, received: z.number().int().min(0).max(MAX_QUANTITY) }))
+    .array(z.object({ itemId: id, expiresOn, received: z.number().int().min(0).max(MAX_QUANTITY) }))
     .min(1)
     .max(50)
-    .refine(uniqueItems, UNIQUE_ITEMS),
+    .refine(uniqueBatches, UNIQUE_ITEMS),
+});
+
+/** Rentang tanggal laporan, kedua ujungnya ikut dihitung. */
+export const PeriodQuery = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .refine((p) => p.from <= p.to, { message: 'Tanggal awal harus sebelum tanggal akhir' })
+  .refine((p) => Date.parse(p.to) - Date.parse(p.from) <= 366 * 86_400_000, {
+    message: 'Rentang laporan paling lama satu tahun',
+  });
+
+export const ReportSummary = z.object({
+  items: z.array(
+    z.object({
+      itemId: id,
+      received: z.number(),
+      dispatched: z.number(),
+      delivered: z.number(),
+      distributed: z.number(),
+      disposed: z.number(),
+      adjusted: z.number(),
+      lostInTransit: z.number(),
+    }),
+  ),
+  requests: z.object({
+    created: z.number().int(),
+    fulfilled: z.number().int(),
+    cancelled: z.number().int(),
+  }),
+  /** Median dalam jam; null bila belum ada data. */
+  medianHours: z.object({
+    requestToDelivery: z.number().nullable(),
+    dispatchToDelivery: z.number().nullable(),
+  }),
 });
 
 export const AuditEntry = z.object({
@@ -254,5 +329,6 @@ export type Movement = z.infer<typeof Movement>;
 export type AidRequest = z.infer<typeof AidRequest>;
 export type Plan = z.infer<typeof Plan>;
 export type Shipment = z.infer<typeof Shipment>;
+export type ReportSummary = z.infer<typeof ReportSummary>;
 export type AuditEntry = z.infer<typeof AuditEntry>;
 export type AuditVerification = z.infer<typeof AuditVerification>;

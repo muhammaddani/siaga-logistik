@@ -12,7 +12,7 @@ import { allow } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { insertId, rows, transaction } from '../lib/db.ts';
 import { conflict, invalid } from '../lib/errors.ts';
-import { changeStock, type StockChange } from '../lib/stock.ts';
+import { changeStock, pickBatches } from '../lib/stock.ts';
 import { LINE_PROGRESS } from './requests.ts';
 import type { App, Context } from './types.ts';
 
@@ -47,7 +47,10 @@ export function allocationRoutes(app: App, { pool }: Context) {
                     p.requested - p.in_progress - p.received AS outstanding,
                     l.lat, l.lng, l.population, l.vulnerable,
                     i.per_person_per_day::float8 AS "perPersonPerDay",
-                    (coalesce(b.on_hand, 0) + coalesce((
+                    (coalesce((
+                      SELECT sum(on_hand) FROM stock_balances b
+                      WHERE b.location_id = r.posko_id AND b.item_id = p.item_id
+                        AND b.expires_on > CURRENT_DATE), 0) + coalesce((
                       SELECT sum(sl.quantity) FROM shipments s
                       JOIN shipment_lines sl ON sl.shipment_id = s.id
                       WHERE s.posko_id = r.posko_id AND sl.item_id = p.item_id
@@ -56,15 +59,16 @@ export function allocationRoutes(app: App, { pool }: Context) {
              JOIN (${LINE_PROGRESS}) p ON p.request_id = r.id
              JOIN locations l ON l.id = r.posko_id
              JOIN items i ON i.id = p.item_id
-             LEFT JOIN stock_balances b ON b.location_id = r.posko_id AND b.item_id = p.item_id
              WHERE r.status = 'TERBUKA' AND p.requested > p.in_progress + p.received`,
             ),
             await rows<Omit<SupplyLine, 'location'> & { lat: number; lng: number }>(
               tx,
               `SELECT b.location_id AS "warehouseId", b.item_id AS "itemId",
-                    b.on_hand - b.reserved AS available, l.lat, l.lng
+                    sum(b.on_hand - b.reserved)::int AS available, l.lat, l.lng
              FROM stock_balances b JOIN locations l ON l.id = b.location_id
-             WHERE l.type = 'GUDANG' AND b.on_hand > b.reserved`,
+             WHERE l.type = 'GUDANG' AND l.active AND b.expires_on > CURRENT_DATE
+             GROUP BY b.location_id, b.item_id, l.lat, l.lng
+             HAVING sum(b.on_hand - b.reserved) > 0`,
             ),
           ] as const,
         'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
@@ -126,10 +130,12 @@ export function allocationRoutes(app: App, { pool }: Context) {
         }
         const warehouses = await rows(
           tx,
-          `SELECT id FROM locations WHERE id = ANY($1) AND type = 'GUDANG'`,
+          `SELECT id FROM locations WHERE id = ANY($1) AND type = 'GUDANG' AND active ORDER BY id FOR SHARE`,
           [warehouseIds],
         );
-        if (warehouses.length !== warehouseIds.length) throw invalid('Asal harus berupa gudang');
+        if (warehouses.length !== warehouseIds.length) {
+          throw invalid('Asal harus berupa gudang yang masih aktif');
+        }
 
         const outstanding = new Map(
           (
@@ -142,8 +148,6 @@ export function allocationRoutes(app: App, { pool }: Context) {
             )
           ).map((r) => [r.key, r.quantity]),
         );
-        const shipments = new Map<string, typeof lines>();
-        const reservations = new Map<string, StockChange>();
         for (const line of lines) {
           const need = `${line.requestId}:${line.itemId}`;
           const left = (outstanding.get(need) ?? 0) - line.quantity;
@@ -153,20 +157,21 @@ export function allocationRoutes(app: App, { pool }: Context) {
             );
           }
           outstanding.set(need, left);
+        }
 
+        const picked = await pickBatches(
+          tx,
+          lines.map((l) => ({ ...l, locationId: l.warehouseId })),
+        );
+        await changeStock(
+          tx,
+          picked.map((p) => ({ ...p, onHand: 0, reserved: p.quantity })),
+        );
+        const shipments = new Map<string, typeof picked>();
+        for (const line of picked) {
           const route = `${line.requestId}:${line.warehouseId}`;
           shipments.set(route, [...(shipments.get(route) ?? []), line]);
-
-          const shelf = `${line.warehouseId}:${line.itemId}`;
-          const reserved = (reservations.get(shelf)?.reserved ?? 0) + line.quantity;
-          reservations.set(shelf, {
-            locationId: line.warehouseId,
-            itemId: line.itemId,
-            onHand: 0,
-            reserved,
-          });
         }
-        await changeStock(tx, [...reservations.values()]);
 
         const poskoOf = new Map(open.map((r) => [r.id, r.poskoId]));
         const shipmentIds: number[] = [];
@@ -181,8 +186,9 @@ export function allocationRoutes(app: App, { pool }: Context) {
           );
           for (const line of group) {
             await tx.query(
-              'INSERT INTO shipment_lines (shipment_id, item_id, quantity) VALUES ($1, $2, $3)',
-              [id, line.itemId, line.quantity],
+              `INSERT INTO shipment_lines (shipment_id, item_id, expires_on, quantity)
+               VALUES ($1, $2, coalesce($3::date, 'infinity'), $4)`,
+              [id, line.itemId, line.expiresOn, line.quantity],
             );
           }
           shipmentIds.push(id);

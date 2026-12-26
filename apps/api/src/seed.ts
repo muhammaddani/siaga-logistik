@@ -55,16 +55,23 @@ export async function seedDemo(pool: Pool): Promise<void> {
       await location('POSKO', 'Posko Contoh Kenanga', 'Kabupaten Agam', -0.391, 100.4, 260, 145),
     ] as const;
 
-    const item = (sku: string, name: string, unit: string, need: number | null) =>
+    const item = (
+      sku: string,
+      name: string,
+      unit: string,
+      need: number | null,
+      tracksExpiry: boolean,
+    ) =>
       insertId(
         tx,
-        `INSERT INTO items (sku, name, unit, per_person_per_day) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [sku, name, unit, need],
+        `INSERT INTO items (sku, name, unit, per_person_per_day, tracks_expiry)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [sku, name, unit, need, tracksExpiry],
       );
-    const beras = await item('BERAS', 'Beras', 'kg', 0.4);
-    const air = await item('AIR', 'Air minum', 'liter', 2.5);
-    const mie = await item('MIE', 'Mi instan', 'bungkus', 1);
-    const selimut = await item('SELIMUT', 'Selimut', 'lembar', null);
+    const beras = await item('BERAS', 'Beras', 'kg', 0.4, true);
+    const air = await item('AIR', 'Air minum', 'liter', 2.5, true);
+    const mie = await item('MIE', 'Mi instan', 'bungkus', 1, true);
+    const selimut = await item('SELIMUT', 'Selimut', 'lembar', null, false);
 
     const user = (username: string, name: string, role: string, locationId: number | null) =>
       insertId(
@@ -83,33 +90,50 @@ export async function seedDemo(pool: Pool): Promise<void> {
       await user('posko.kenanga', 'Petugas Posko Kenanga', 'POSKO', posko[2]),
     ] as const;
 
-    const stock = (locationId: number, lines: [itemId: number, quantity: number][]) =>
-      changeStock(
-        tx,
-        lines.map(([itemId, onHand]) => ({ locationId, itemId, onHand, reserved: 0 })),
-        { kind: 'PENERIMAAN', note: 'Stok awal data contoh', actorId: koordinator },
-      );
+    /** `days`: sisa hari sampai kedaluwarsa, null untuk barang yang tidak kedaluwarsa. */
+    const stock = async (
+      locationId: number,
+      lines: [itemId: number, quantity: number, days: number | null][],
+    ) => {
+      const changes = [];
+      for (const [itemId, onHand, days] of lines) {
+        const row = await first<{ date: string | null }>(
+          tx,
+          `SELECT to_char(CURRENT_DATE + $1::int, 'YYYY-MM-DD') AS date`,
+          [days],
+        );
+        changes.push({ locationId, itemId, expiresOn: row?.date ?? null, onHand, reserved: 0 });
+      }
+      await changeStock(tx, changes, {
+        kind: 'PENERIMAAN',
+        note: 'Stok awal data contoh',
+        actorId: koordinator,
+      });
+    };
     await stock(padang, [
-      [beras, 600],
-      [air, 2500],
-      [mie, 900],
-      [selimut, 150],
+      [beras, 200, 25],
+      [beras, 400, 180],
+      [air, 1000, 60],
+      [air, 1500, 300],
+      [mie, 900, 120],
+      [selimut, 150, null],
     ]);
     await stock(agam, [
-      [beras, 250],
-      [air, 800],
-      [selimut, 60],
+      [beras, 250, 150],
+      [air, 800, 300],
+      [mie, 80, -3],
+      [selimut, 60, null],
     ]);
     await stock(posko[0], [
-      [beras, 60],
-      [air, 300],
+      [beras, 60, 90],
+      [air, 300, 200],
     ]);
     await stock(posko[1], [
-      [beras, 200],
-      [air, 900],
-      [mie, 300],
+      [beras, 200, 90],
+      [air, 900, 12],
+      [mie, 300, 100],
     ]);
-    await stock(posko[2], [[beras, 20]]);
+    await stock(posko[2], [[beras, 20, 90]]);
 
     const request = async (
       index: 0 | 1 | 2,

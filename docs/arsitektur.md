@@ -27,6 +27,12 @@ Kontrak API ditulis sekali dengan Zod di `packages/shared`. Server memakainya un
 
 SQL ditulis langsung, tanpa ORM, karena penguncian dan agregasi adalah inti sistem dan perlu terlihat jelas saat ditinjau.
 
+### Stok per tanggal kedaluwarsa
+
+Satu baris saldo adalah lokasi + barang + tanggal kedaluwarsa. Barang tanpa kedaluwarsa memakai tanggal `infinity`, yang di PostgreSQL terurut paling akhir, sehingga aturan "yang lebih dulu kedaluwarsa keluar lebih dulu" cukup dengan satu `ORDER BY`.
+
+Koordinator menyetujui jumlah per barang; server yang memilih tanggalnya. Tanggal itu ikut tercetak di surat jalan, dan penerima menghitung per tanggal. Barang yang masa pakainya habis hari ini dianggap kedaluwarsa, menurut `APP_TIMEZONE`.
+
 ### 3. Alokasi adalah fungsi murni dan hanya usulan
 
 `planAllocation` tidak menyentuh database. Masukan yang sama selalu memberi hasil yang sama, jadi bisa diuji dengan ratusan kasus acak dan dijelaskan ke publik.
@@ -53,5 +59,22 @@ Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan 
 - Permintaan tulis dari origin lain ditolak. CSP hanya mengizinkan sumber sendiri.
 - Petugas dibatasi ke lokasinya di server, bukan hanya disembunyikan di tampilan.
 - Yang memberangkatkan barang tidak bisa mengonfirmasi penerimaannya. Aturan ini juga dijaga `CHECK` di database.
+- Kata sandi yang dibuatkan admin wajib diganti sebelum akun bisa dipakai; aturan ini ditegakkan di server.
+- Tes memeriksa hak akses setiap rute untuk setiap peran. Rute baru yang belum diputuskan hak aksesnya menggagalkan tes.
+- Teks di unduhan CSV yang bisa dijalankan Excel sebagai rumus dinetralkan.
 - Data pengungsi hanya berupa jumlah. Tidak ada nama, NIK, atau data kesehatan perorangan, dan sebaiknya tetap begitu.
 - Data terakhir tersimpan di perangkat petugas sampai keluar, jadi perangkat perlu dikunci dengan PIN.
+
+## Kinerja
+
+Diukur 26 Desember 2026 di satu mesin 4 inti, dengan 170 lokasi, 84 barang, 10.000 permintaan, dan 300.000 pergerakan stok. Angka adalah nilai tengah dari tiga permintaan berurutan, satu pengguna.
+
+| Permintaan                | Waktu      |
+| ------------------------- | ---------- |
+| Stok semua lokasi         | 0,07 detik |
+| Daftar permintaan         | 0,11 detik |
+| Usulan alokasi            | 0,07 detik |
+| Ringkasan laporan 30 hari | 0,05 detik |
+| CSV 30 hari (30 MB)       | 1,0 detik  |
+
+Beban banyak pengguna bersamaan belum diukur.
