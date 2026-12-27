@@ -1,0 +1,8 @@
+# Hanya untuk CI. Mesin GitHub menjalankan proxy keluar di 127.0.0.2:443, sehingga Docker tidak bisa
+# membuka 0.0.0.0:443. Di CI, Caddy cukup dibuka di 127.0.0.1, alamat yang dipakai uji-server.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/udp"
