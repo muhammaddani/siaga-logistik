@@ -9,7 +9,8 @@ test('gudang memilih barang dengan kode batang, juga tanpa kamera', async ({ bro
   await form.getByRole('button', { name: 'Pindai kode batang' }).click();
   const dialog = gudang.getByRole('dialog', { name: 'Pindai kode batang' });
   // Browser uji tidak punya kamera: dialog menjelaskannya dan tetap menerima kode yang diketik.
-  await expect(dialog.getByRole('alert')).toContainText('ketik kodenya');
+  // Pesannya tergantung browser: izin ditolak, atau tidak ada kamera sama sekali.
+  await expect(dialog.getByRole('alert')).toContainText(/ketik kodenya/i);
   await dialog.getByLabel('Atau ketik kode').fill('1234567');
   await dialog.getByRole('button', { name: 'Pakai kode ini' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Kode 1234567 belum terdaftar');
