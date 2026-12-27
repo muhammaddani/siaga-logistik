@@ -3,7 +3,7 @@ import type { Plan, Shipment } from '@siaga/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateRequestDetails, WebPushError } from 'web-push';
 import { first, rows } from '../src/lib/db.ts';
-import { deliverPending, type Send } from '../src/lib/push.ts';
+import { DIGEST_MINUTES, deliverPending, type Send } from '../src/lib/push.ts';
 import { type Client, idOf, startTestApp, type TestApp } from './helpers.ts';
 
 let t: TestApp;
@@ -182,6 +182,7 @@ describe('pengiriman ke HP', () => {
       body: expect.any(String),
       url: '/akun',
       tag: 'uji',
+      count: 1,
     });
     expect(options).toMatchObject({ TTL: 86_400, urgency: 'high', topic: 'uji' });
     expect(options?.vapidDetails?.subject).toBe(config.pushContact);
@@ -324,5 +325,92 @@ describe('permintaan ke layanan push', () => {
     });
     expect(request?.body.length).toBeGreaterThan(100);
     expect(request?.body.toString('latin1')).not.toContain('Notifikasi');
+  });
+});
+
+describe('penggabungan kabar untuk pusat', () => {
+  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  let anggrek: Client;
+  let anggrekId: number;
+  const kritis = async () =>
+    (
+      await anggrek.post('/requests', {
+        poskoId: anggrekId,
+        urgency: 'KRITIS',
+        note: '',
+        lines: [{ itemId: 1, quantity: 1 }],
+      })
+    ).json().id as number;
+  /** Kirim yang sudah waktunya dan kembalikan isi yang sampai ke HP koordinator. */
+  const deliverToCoordinator = async () => {
+    const payloads: Record<string, unknown>[] = [];
+    await deliverPending(t.pool, config, async (subscription, payload) => {
+      if (subscription.endpoint === device('koordinator').endpoint)
+        payloads.push(JSON.parse(payload));
+    });
+    return payloads;
+  };
+
+  beforeAll(async () => {
+    await clearQueue();
+    await t.pool.query('DELETE FROM notification_groups');
+    // Tes sebelumnya mengganti-ganti perangkat; mulai dari satu HP untuk admin dan koordinator.
+    await t.pool.query('DELETE FROM push_subscriptions');
+    await admin.post('/push/subscriptions', device('admin'));
+    await koordinator.post('/push/subscriptions', device('koordinator'));
+    anggrek = await t.login('posko.anggrek');
+    anggrekId = await idOf(t.pool, 'locations', 'Posko Contoh Anggrek');
+  });
+
+  it('kejadian yang datang sebelum terkirim digabung menjadi satu ringkasan', async () => {
+    const a = await kritis();
+    const b = await kritis();
+    const rowsFor = await rows<{ username: string; merged: number }>(
+      t.pool,
+      `SELECT u.username, n.merged FROM notifications n JOIN users u ON u.id = n.user_id ORDER BY 1`,
+    );
+    expect(rowsFor).toEqual([
+      { username: 'admin', merged: 2 },
+      { username: 'koordinator', merged: 2 },
+    ]);
+    expect(await deliverToCoordinator()).toEqual([
+      {
+        title: '2 permintaan kritis baru',
+        body: `#${a} Posko Contoh Anggrek, #${b} Posko Contoh Anggrek. Buka Alokasi untuk menanganinya.`,
+        url: '/alokasi',
+        tag: 'permintaan-kritis',
+        count: 2,
+      },
+    ]);
+  });
+
+  it('yang menyusul tepat setelahnya ditahan sampai jedanya habis, lalu dikirim sebagai ringkasan', async () => {
+    await kritis();
+    const held = await first<{ wait: number }>(
+      t.pool,
+      'SELECT extract(epoch FROM next_attempt_at - now())::int AS wait FROM notifications LIMIT 1',
+    );
+    expect(held?.wait).toBeGreaterThan(DIGEST_MINUTES * 60 - 10);
+    await kritis();
+    await kritis();
+    expect(await deliverToCoordinator()).toEqual([]);
+    await t.pool.query('UPDATE notifications SET next_attempt_at = now()');
+    const [summary] = await deliverToCoordinator();
+    expect(summary).toMatchObject({ title: '3 permintaan kritis baru', count: 3 });
+  });
+
+  it('setelah jedanya lewat, kabar tunggal langsung dikirim apa adanya', async () => {
+    await t.pool.query(
+      `UPDATE notification_groups SET last_sent_at = now() - make_interval(mins => $1)`,
+      [DIGEST_MINUTES + 1],
+    );
+    const id = await kritis();
+    const [single] = await deliverToCoordinator();
+    expect(single).toMatchObject({
+      title: 'Permintaan kritis',
+      tag: 'permintaan-kritis',
+      count: 1,
+    });
+    expect(single?.body).toContain(`#${id} Posko Contoh Anggrek`);
   });
 });

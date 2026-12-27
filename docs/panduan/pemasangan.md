@@ -74,7 +74,7 @@ Spesifikasi server minimum belum diukur. Sebagai gambaran, di sebuah laptop deng
 
 - Data berisi 10.000 permintaan dan 300.000 pergerakan stok tetap menampilkan halaman utama dalam sekitar 0,1 detik.
 - 53 pengguna yang bekerja bersamaan tanpa jeda (141 permintaan per detik, kira-kira setara beban 700 petugas yang membuka aplikasi) dilayani tanpa galat. Median waktu membaca data 0,12 detik, dan setelahnya semua angka stok tetap benar.
-- Dengan 71 HP berlangganan notifikasi dan layanan push yang menjawab dalam 150 ms, 2.837 notifikasi dalam semenit semuanya sampai, tanpa yang hilang atau ganda. Median waktu dari kiriman berangkat sampai HP posko diberi tahu 0,27 detik.
+- Dengan 71 HP berlangganan notifikasi dan layanan push yang menjawab dalam 150 ms, 3.041 kejadian dalam semenit semuanya diberitahukan, tanpa yang hilang atau ganda. Median waktu dari kiriman berangkat sampai HP posko diberi tahu 0,11 detik. Kabar untuk pusat digabung: 2.076 kejadian menjadi 30 notifikasi, paling banyak 5 per koordinator dalam 3 menit.
 
 Ulangi uji ini dengan `scripts/uji-beban.mjs` di server Anda sendiri. Lihat [uji beban dan keamanan](#uji-beban-dan-keamanan).
 

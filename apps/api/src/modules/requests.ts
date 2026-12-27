@@ -89,12 +89,16 @@ export function requestRoutes(app: App, { pool }: Context) {
           );
         }
         if (urgency === 'KRITIS') {
-          await notifyCentral(tx, user.id, {
-            title: 'Permintaan kritis',
-            body: `#${id} ${posko.name}: ${lines.length} jenis barang. ${note}`.trim(),
-            url: '/alokasi',
-            tag: `permintaan-${id}`,
-          });
+          await notifyCentral(
+            tx,
+            user.id,
+            'kritis',
+            {
+              title: 'Permintaan kritis',
+              body: `#${id} ${posko.name}: ${lines.length} jenis barang. ${note}`.trim(),
+            },
+            `#${id} ${posko.name}`,
+          );
         }
         await appendAudit(tx, {
           actorId: user.id,

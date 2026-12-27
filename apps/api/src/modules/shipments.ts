@@ -217,12 +217,16 @@ export function shipmentRoutes(app: App, { pool }: Context) {
             s.poskoId,
           ]);
           const short = lines.reduce((sum, l) => sum + l.quantity - l.received, 0);
-          await notifyCentral(tx, user.id, {
-            title: 'Kiriman tiba dengan selisih',
-            body: `Pengiriman #${s.id} ke ${to?.name ?? 'posko'} kurang ${short} satuan: ${note}`,
-            url: '/pengiriman',
-            tag: `selisih-${s.id}`,
-          });
+          await notifyCentral(
+            tx,
+            user.id,
+            'selisih',
+            {
+              title: 'Kiriman tiba dengan selisih',
+              body: `Pengiriman #${s.id} ke ${to?.name ?? 'posko'} kurang ${short} satuan: ${note}`,
+            },
+            `#${s.id} ke ${to?.name ?? 'posko'}`,
+          );
         }
         await appendAudit(tx, {
           actorId: user.id,

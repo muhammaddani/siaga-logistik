@@ -62,44 +62,101 @@ export async function vapidKeys(db: Queryable): Promise<VapidKeys> {
 }
 
 /**
- * Antrekan notifikasi untuk pengguna aktif yang punya perangkat terdaftar, kecuali pelakunya.
- * Dipanggil di dalam transaksi kejadian; NOTIFY baru sampai ke pekerja setelah tersimpan.
+ * Antrekan notifikasi untuk pengguna aktif di satu lokasi yang punya perangkat terdaftar, kecuali
+ * pelakunya. Dipanggil di dalam transaksi kejadian; NOTIFY baru sampai ke pekerja setelah tersimpan.
  */
-async function enqueue(
-  tx: Queryable,
-  actorId: number,
-  audience: { central: true } | { locationId: number },
-  message: Message,
-): Promise<void> {
-  const target =
-    'central' in audience ? `u.role IN ('ADMIN', 'KOORDINATOR')` : 'u.location_id = $6';
-  const result = await tx.query(
-    `INSERT INTO notifications (user_id, title, body, url, tag)
-     SELECT u.id, $1, $2, $3, $4 FROM users u
-     WHERE u.active AND u.id <> $5 AND ${target}
-       AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)`,
-    [
-      message.title,
-      message.body,
-      message.url,
-      message.tag,
-      actorId,
-      ...('locationId' in audience ? [audience.locationId] : []),
-    ],
-  );
-  if (result.rowCount) await tx.query(`NOTIFY ${CHANNEL}`);
-}
-
-export const notifyCentral = (tx: Queryable, actorId: number, message: Message) =>
-  enqueue(tx, actorId, { central: true }, message);
-
-export const notifyLocation = (
+export async function notifyLocation(
   tx: Queryable,
   actorId: number,
   locationId: number,
   message: Message,
-) => enqueue(tx, actorId, { locationId }, message);
+): Promise<void> {
+  const result = await tx.query(
+    `INSERT INTO notifications (user_id, title, body, url, tag)
+     SELECT u.id, $1, $2, $3, $4 FROM users u
+     WHERE u.active AND u.id <> $5 AND u.location_id = $6
+       AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)`,
+    [message.title, message.body, message.url, message.tag, actorId, locationId],
+  );
+  if (result.rowCount) await tx.query(`NOTIFY ${CHANNEL}`);
+}
 
+/** Jeda penggabungan: kabar sejenis untuk pusat paling sering sekali dalam rentang ini. */
+export const DIGEST_MINUTES = 2;
+
+/** Kelompok kabar untuk pusat. Satu kelompok tampil sebagai satu kartu di HP (tag yang sama). */
+const GROUPS = {
+  kritis: {
+    tag: 'permintaan-kritis',
+    url: '/alokasi',
+    title: (n: number) => `${n} permintaan kritis baru`,
+    closing: 'Buka Alokasi untuk menanganinya.',
+  },
+  selisih: {
+    tag: 'selisih',
+    url: '/pengiriman',
+    title: (n: number) => `${n} kiriman tiba dengan selisih`,
+    closing: 'Telusuri penyebabnya bersama gudang dan sopir.',
+  },
+} as const;
+export type Group = keyof typeof GROUPS;
+
+/** "A, B, C, dan 2 lainnya" */
+const listOf = (labels: string[]) =>
+  labels.length <= 3
+    ? labels.join(', ')
+    : `${labels.slice(0, 3).join(', ')}, dan ${labels.length - 3} lainnya`;
+
+/**
+ * Antrekan kabar untuk koordinator dan admin. Bila masih ada kabar sejenis yang belum terkirim,
+ * kejadian ini digabung ke sana. Bila kabar sejenis baru saja terkirim, yang ini ditahan sampai
+ * jedanya habis agar kejadian berikutnya bisa ikut digabung. Selain itu langsung dikirim.
+ */
+export async function notifyCentral(
+  tx: Queryable,
+  actorId: number,
+  group: Group,
+  message: Pick<Message, 'title' | 'body'>,
+  label: string,
+): Promise<void> {
+  const g = GROUPS[group];
+  // Kejadian yang bersamaan saling melihat kabar yang belum terkirim, sehingga benar-benar
+  // tergabung. Kunci ini selalu diambil sebelum kunci audit (727002), jadi tidak bisa macet.
+  await tx.query('SELECT pg_advisory_xact_lock(727003)');
+  const result = await tx.query<{ due: boolean }>(
+    `WITH recipients AS (
+       SELECT u.id FROM users u
+       WHERE u.active AND u.id <> $1 AND u.role IN ('ADMIN', 'KOORDINATOR')
+         AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)
+     ), merged AS (
+       UPDATE notifications n SET merged = n.merged + 1, labels = n.labels || $2::text
+       FROM recipients r WHERE n.user_id = r.id AND n.group_key = $3 AND n.attempts = 0
+       RETURNING n.user_id
+     )
+     INSERT INTO notifications (user_id, title, body, url, tag, group_key, labels, next_attempt_at)
+     SELECT r.id, $4, $5, $6, $7, $3, ARRAY[$2::text],
+            greatest(now(), coalesce(
+              (SELECT g.last_sent_at + make_interval(mins => $8) FROM notification_groups g
+               WHERE g.user_id = r.id AND g.group_key = $3), now()))
+     FROM recipients r WHERE r.id NOT IN (SELECT user_id FROM merged)
+     RETURNING next_attempt_at <= now() AS due`,
+    [actorId, label, group, message.title, message.body, g.url, g.tag, DIGEST_MINUTES],
+  );
+  if (result.rows.some((row) => row.due)) await tx.query(`NOTIFY ${CHANNEL}`);
+}
+
+/** Judul dan isi yang dikirim: kabar tunggal apa adanya, gabungan sebagai ringkasan. */
+function composed(note: {
+  title: string;
+  body: string;
+  groupKey: string | null;
+  merged: number;
+  labels: string[];
+}) {
+  const g = note.groupKey ? GROUPS[note.groupKey as Group] : undefined;
+  if (!g || note.merged <= 1) return { title: note.title, body: note.body };
+  return { title: g.title(note.merged), body: `${listOf(note.labels)}. ${g.closing}` };
+}
 /** Antrekan notifikasi uji untuk perangkat pengguna itu sendiri. Mengembalikan jumlah perangkat. */
 export async function notifySelf(db: Queryable, userId: number): Promise<number> {
   const devices = await first<{ count: number }>(
@@ -129,6 +186,9 @@ interface Due extends Message {
   attempts: number;
   /** Perangkat yang masih harus dicoba; null berarti semua perangkat penggunanya. */
   pendingDevices: number[] | null;
+  groupKey: string | null;
+  merged: number;
+  labels: string[];
 }
 
 interface Device {
@@ -172,9 +232,19 @@ export async function deliverPending(
      WHERE id IN (SELECT id FROM notifications WHERE next_attempt_at <= now()
                   ORDER BY id LIMIT 200 FOR UPDATE SKIP LOCKED)
      RETURNING id, user_id AS "userId", title, body, url, tag, attempts,
-               pending_devices AS "pendingDevices"`,
+               pending_devices AS "pendingDevices", group_key AS "groupKey", merged, labels`,
   );
   if (due.length === 0) return 0;
+  // Kabar berkelompok yang dikirim sekarang memulai jeda baru; yang menyusul akan ditahan dan digabung.
+  const grouped = due.filter((n) => n.groupKey);
+  if (grouped.length) {
+    await pool.query(
+      `INSERT INTO notification_groups (user_id, group_key, last_sent_at)
+       SELECT * FROM unnest($1::int[], $2::text[]), now()
+       ON CONFLICT (user_id, group_key) DO UPDATE SET last_sent_at = excluded.last_sent_at`,
+      [grouped.map((n) => n.userId), grouped.map((n) => n.groupKey)],
+    );
+  }
 
   const devices = await rows<Device>(
     pool,
@@ -193,11 +263,12 @@ export async function deliverPending(
       .map((device) => ({ note, device })),
   );
   await inParallel(tasks, CONCURRENCY, async ({ note, device }) => {
+    // count: berapa kejadian yang diwakili notifikasi ini (lebih dari 1 bila digabung).
     const payload = JSON.stringify({
-      title: note.title,
-      body: note.body,
+      ...composed(note),
       url: note.url,
       tag: note.tag,
+      count: note.merged,
     });
     try {
       await send(
@@ -259,6 +330,7 @@ export async function startPushWorker(
   }
   let running = false;
   let again = false;
+  let wake: ReturnType<typeof setTimeout> | undefined;
   const run = async () => {
     if (running) {
       again = true;
@@ -272,6 +344,15 @@ export async function startPushWorker(
         let claimed = 1;
         while (claimed > 0) claimed = await deliverPending(pool, config, send, log);
       } while (again);
+      // Bangun tepat saat ringkasan yang ditahan atau coba ulang berikutnya jatuh tempo.
+      const next = await first<{ ms: number | null }>(
+        pool,
+        'SELECT (extract(epoch FROM min(next_attempt_at) - now()) * 1000)::int AS ms FROM notifications',
+      );
+      clearTimeout(wake);
+      if (next?.ms !== null && next?.ms !== undefined && next.ms < 30_000) {
+        wake = setTimeout(() => void run(), Math.max(next.ms, 0) + 50);
+      }
     } catch (error) {
       log.error(error, 'Pekerja notifikasi gagal');
     } finally {
@@ -287,6 +368,7 @@ export async function startPushWorker(
   void run();
   return async () => {
     clearInterval(timer);
+    clearTimeout(wake);
     await listener.query(`UNLISTEN ${CHANNEL}`).catch(() => {});
     listener.release();
   };

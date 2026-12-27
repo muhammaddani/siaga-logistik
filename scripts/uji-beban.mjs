@@ -470,7 +470,8 @@ if (PUSH_FAKE) {
   const records = await (await fetch(`${PUSH_FAKE}/catatan`)).json();
   const accepted = records.filter((r) => r.status === 201);
   const got = new Map();
-  for (const r of accepted) got.set(r.device, (got.get(r.device) ?? 0) + 1);
+  // Satu notifikasi bisa mewakili beberapa kejadian bila digabung (payload.count).
+  for (const r of accepted) got.set(r.device, (got.get(r.device) ?? 0) + (r.payload?.count ?? 1));
   let missing = 0;
   let extra = 0;
   const wrong = [];
@@ -486,11 +487,11 @@ if (PUSH_FAKE) {
       wrong.push(`${device}: tidak berhak, diterima ${g}`);
     }
   }
-  // Kejadian bertanda unik (permintaan-, kiriman-, selisih-) tidak boleh sampai dua kali ke HP yang sama.
+  // Kabar keberangkatan bertanda unik per kiriman: tidak boleh sampai dua kali ke HP yang sama.
   const perTag = new Map();
   for (const r of accepted) {
     const tag = r.payload?.tag ?? '';
-    if (!/^(permintaan|kiriman|selisih)-/.test(tag)) continue;
+    if (!tag.startsWith('kiriman-')) continue;
     perTag.set(`${r.device}|${tag}`, (perTag.get(`${r.device}|${tag}`) ?? 0) + 1);
   }
   const duplicates = [...perTag.values()].reduce((sum, n) => sum + Math.max(0, n - 1), 0);
@@ -514,12 +515,23 @@ if (PUSH_FAKE) {
     .filter((r) => dispatched.has(r.payload?.tag) && !r.device.startsWith('sibuk-'))
     .map((r) => r.receivedAt - dispatched.get(r.payload.tag));
   const totalExpected = [...expected.values()].reduce((a, b) => a + b, 0);
+  // Penggabungan untuk pusat: berapa kejadian menjadi berapa notifikasi di HP koordinator.
+  const central = accepted.filter((r) =>
+    /^(permintaan-kritis|selisih)$/.test(r.payload?.tag ?? ''),
+  );
+  const centralEvents = central.reduce((sum, r) => sum + (r.payload?.count ?? 1), 0);
+  const perDevice = new Map();
+  for (const r of central) perDevice.set(r.device, (perDevice.get(r.device) ?? 0) + 1);
+  const busiest = Math.max(0, ...perDevice.values());
 
   console.log(
     `HP berlangganan: ${devices.length}; antrean habis ${drainSeconds.toFixed(0)} detik setelah beban selesai`,
   );
   console.log(
-    `Notifikasi: seharusnya ${totalExpected}, diterima ${accepted.length}, hilang ${missing}, berlebih ${extra} (ganda ${duplicates})`,
+    `Kejadian yang diberitahukan: seharusnya ${totalExpected}, sampai ${totalExpected - missing}, hilang ${missing}, berlebih ${extra} (ganda ${duplicates}); notifikasi diterima HP: ${accepted.length}`,
+  );
+  console.log(
+    `Kabar untuk pusat digabung: ${centralEvents} kejadian menjadi ${central.length} notifikasi; HP koordinator tersibuk menerima ${busiest} notifikasi dalam ${((DURATION + drainSeconds * 1000) / 60_000).toFixed(1)} menit`,
   );
   console.log(
     `Ditolak HP sibuk lalu dicoba ulang: ${records.filter((r) => r.status === 503).length}; dijawab hilang (410): ${records.filter((r) => r.status === 410).length}`,
