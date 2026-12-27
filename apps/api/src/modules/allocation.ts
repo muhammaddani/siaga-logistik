@@ -4,13 +4,14 @@ import {
   type DemandLine,
   Plan,
   planAllocation,
+  type RouteRule,
   type SupplyLine,
 } from '@siaga/shared';
 import { z } from 'zod';
 import { appendAudit } from '../lib/audit.ts';
 import { allow } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
-import { insertId, rows, transaction } from '../lib/db.ts';
+import { first, insertId, rows, transaction } from '../lib/db.ts';
 import { conflict, invalid } from '../lib/errors.ts';
 import { notifyGrouped } from '../lib/push.ts';
 import { changeStock, pickBatches } from '../lib/stock.ts';
@@ -38,7 +39,7 @@ export function allocationRoutes(app: App, { pool }: Context) {
       preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
     },
     async () => {
-      const [demandRows, supplyRows] = await transaction(
+      const [demandRows, supplyRows, routes] = await transaction(
         pool,
         async (tx) =>
           [
@@ -71,6 +72,11 @@ export function allocationRoutes(app: App, { pool }: Context) {
              GROUP BY b.location_id, b.item_id, l.lat, l.lng
              HAVING sum(b.on_hand - b.reserved) > 0`,
             ),
+            await rows<RouteRule>(
+              tx,
+              `SELECT warehouse_id AS "warehouseId", posko_id AS "poskoId", blocked,
+                      road_km::float8 AS "roadKm" FROM route_conditions`,
+            ),
           ] as const,
         'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
       );
@@ -88,6 +94,7 @@ export function allocationRoutes(app: App, { pool }: Context) {
       const lines = planAllocation(
         demands,
         supplyRows.map(({ lat, lng, ...s }) => ({ ...s, location: { lat, lng } })),
+        routes,
       );
 
       const unmet = new Map<number, number>();
@@ -137,6 +144,23 @@ export function allocationRoutes(app: App, { pool }: Context) {
         if (warehouses.length !== warehouseIds.length) {
           throw invalid('Asal harus berupa gudang yang masih aktif');
         }
+        // Jalan putus bisa ditandai saat koordinator lain sedang menimbang usulan lama.
+        const poskoOf = new Map(open.map((r) => [r.id, r.poskoId]));
+        const blocked = await first<{ warehouse: string; posko: string }>(
+          tx,
+          `SELECT w.name AS warehouse, p.name AS posko
+           FROM route_conditions r JOIN locations w ON w.id = r.warehouse_id
+           JOIN locations p ON p.id = r.posko_id
+           JOIN unnest($1::int[], $2::int[]) AS l(warehouse_id, posko_id)
+             ON l.warehouse_id = r.warehouse_id AND l.posko_id = r.posko_id
+           WHERE r.blocked LIMIT 1`,
+          [lines.map((l) => l.warehouseId), lines.map((l) => poskoOf.get(l.requestId))],
+        );
+        if (blocked) {
+          throw conflict(
+            `Jalan dari ${blocked.warehouse} ke ${blocked.posko} ditandai putus. Hitung ulang usulan.`,
+          );
+        }
 
         const outstanding = new Map(
           (
@@ -174,7 +198,6 @@ export function allocationRoutes(app: App, { pool }: Context) {
           shipments.set(route, [...(shipments.get(route) ?? []), line]);
         }
 
-        const poskoOf = new Map(open.map((r) => [r.id, r.poskoId]));
         const created: { id: number; warehouseId: number; poskoId: number }[] = [];
         for (const group of shipments.values()) {
           const head = group[0];

@@ -22,6 +22,10 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      STORAGE_PATH: /var/lib/siaga/database
+    volumes:
+      # Hanya untuk membaca sisa ruang disk tempat database berada; isinya tidak dibaca.
+      - data:/var/lib/siaga/database:ro
     ports:
       # Hanya di komputer ini. Pasang reverse proxy HTTPS di depannya untuk dipakai umum.
       - "127.0.0.1:3000:3000"

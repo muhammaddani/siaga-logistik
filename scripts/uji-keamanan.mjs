@@ -56,7 +56,9 @@ const h = (n) => home.headers.get(n) ?? '';
 check(
   'CSP membatasi skrip ke situs sendiri',
   /script-src 'self'|default-src 'self'/.test(h('content-security-policy')) &&
-    !/script-src[^;]*unsafe-inline/.test(h('content-security-policy')),
+    !/script-src[^;]*unsafe-inline/.test(h('content-security-policy')) &&
+    // 'wasm-unsafe-eval' (pembaca kode batang) boleh; eval JavaScript tidak.
+    !/script-src[^;]*'unsafe-eval'/.test(h('content-security-policy')),
   h('content-security-policy').slice(0, 90),
 );
 check(

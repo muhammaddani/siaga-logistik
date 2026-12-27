@@ -18,9 +18,9 @@ Sistem informasi penyaluran bantuan bencana, dari gudang sampai posko. Bisa dipa
 | Makanan dan obat basi di gudang                      | Stok dicatat per tanggal kedaluwarsa. Yang lebih dulu kedaluwarsa keluar lebih dulu, dan yang sudah lewat tidak bisa dikirim                                              |
 | Barang berkurang di jalan tanpa penjelasan           | Gudang memotret muatan saat berangkat, penerima menghitung sendiri dan memotret saat tiba, juga tanpa sinyal. Selisih wajib dijelaskan dan kembali menjadi sisa kebutuhan |
 | Sinyal hilang, catatan hilang atau tercatat dua kali | Catatan disimpan di perangkat, dikirim otomatis, dan hanya dihitung sekali                                                                                                |
-| Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash                                                                                                 |
+| Laporan bisa diubah belakangan                       | Riwayat stok hanya bisa ditambah. Jejak audit saling mengunci dengan hash, dan kode penutup harian dicetak sebagai pembanding di luar sistem                              |
 
-Ada juga daftar "perlu tindakan" untuk tiap peran, notifikasi ke HP untuk kabar yang perlu segera ditindaklanjuti, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
+Ada juga daftar "perlu tindakan" untuk tiap peran, notifikasi ke HP untuk kabar yang perlu segera ditindaklanjuti, pindai kode batang kemasan dengan kamera HP, penanda jalan putus yang langsung dipakai usulan alokasi, surat jalan dan berita acara siap cetak, laporan per periode, dan unduhan CSV untuk Excel.
 
 Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**. Lihat [batasannya](#batasan).
 
@@ -118,13 +118,13 @@ Versi server ini bisa dicoba di komputer sendiri dengan `DOMAIN=localhost`.
 ## Batasan
 
 - Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Angkanya ada di [`allocation.ts`](packages/shared/src/allocation.ts).
-- Jarak dihitung garis lurus, belum memperhitungkan jalan putus.
+- Jarak dihitung garis lurus, kecuali koordinator mencatat jarak tempuh nyata atau menandai jalan putus. Belum memakai peta jalan.
 - Pembagian di posko dianggap mengambil stok yang lebih dulu kedaluwarsa. Bila di lapangan berbeda, samakan lewat hitung fisik.
 - Notifikasi hanya lewat Web Push di browser, belum lewat WhatsApp atau SMS. Di iPhone, notifikasi baru tersedia setelah aplikasi dipasang di layar utama (iOS 16.4 ke atas).
-- Belum ada pemindaian kode batang. Foto bukti disimpan di database, jadi rencanakan ruang disknya.
+- Kode batang kemasan harus didaftarkan dulu oleh koordinator; belum ada basis data produk bawaan. Foto bukti disimpan di database. Admin melihat sisa ruang disk di aplikasi, tetapi menambah disk tetap pekerjaan pemasang server.
 - Pemeriksaan aksesibilitas baru otomatis, belum diuji dengan pengguna pembaca layar.
 - Satu pemasangan untuk satu operasi tanggap darurat.
-- Jejak audit mendeteksi perubahan di tengah rantai. Pemotongan bagian akhir, atau penulisan ulang seluruh rantai oleh pemegang akses database, hanya ketahuan bila hash terakhir disimpan di luar sistem.
+- Jejak audit mendeteksi perubahan di tengah rantai. Pemotongan bagian akhir, atau penulisan ulang seluruh rantai oleh pemegang akses database, hanya ketahuan bila kode penutup harian dicetak atau dicatat di luar sistem.
 
 ## Ikut berkontribusi
 

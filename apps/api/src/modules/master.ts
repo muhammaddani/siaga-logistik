@@ -17,9 +17,31 @@ import { z } from 'zod';
 import { appendAudit } from '../lib/audit.ts';
 import { allow, assertLocation, currentUser, hashPassword } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
-import { first, insertId, rows, transaction } from '../lib/db.ts';
+import { first, insertId, rows, type Tx, transaction } from '../lib/db.ts';
 import { conflict, invalid, notFound } from '../lib/errors.ts';
 import type { App, Context } from './types.ts';
+
+/** Ganti seluruh kode batang satu barang. Kode milik barang lain ditolak dengan nama barangnya. */
+async function saveBarcodes(tx: Tx, itemId: number, codes: string[]) {
+  const taken = await first<{ code: string; name: string }>(
+    tx,
+    `SELECT b.code, i.name FROM item_barcodes b JOIN items i ON i.id = b.item_id
+     WHERE b.code = ANY($1) AND b.item_id <> $2 LIMIT 1`,
+    [codes, itemId],
+  );
+  if (taken) throw conflict(`Kode batang ${taken.code} sudah dipakai untuk ${taken.name}`);
+  await tx.query('DELETE FROM item_barcodes WHERE item_id = $1 AND NOT (code = ANY($2))', [
+    itemId,
+    codes,
+  ]);
+  // Kode yang direbut transaksi lain di saat yang sama tetap ditolak oleh kunci utama.
+  await tx.query(
+    `INSERT INTO item_barcodes (code, item_id)
+     SELECT c, $2 FROM unnest($1::text[]) c
+     WHERE NOT EXISTS (SELECT 1 FROM item_barcodes WHERE code = c AND item_id = $2)`,
+    [codes, itemId],
+  );
+}
 
 export function masterRoutes(app: App, { pool }: Context) {
   app.get(
@@ -162,7 +184,9 @@ export function masterRoutes(app: App, { pool }: Context) {
       rows<Item>(
         pool,
         `SELECT id, sku, name, unit, per_person_per_day::float8 AS "perPersonPerDay",
-                tracks_expiry AS "tracksExpiry"
+                tracks_expiry AS "tracksExpiry",
+                coalesce((SELECT array_agg(code ORDER BY code) FROM item_barcodes b
+                          WHERE b.item_id = items.id), '{}') AS barcodes
          FROM items ORDER BY name`,
       ),
   );
@@ -183,6 +207,7 @@ export function masterRoutes(app: App, { pool }: Context) {
            RETURNING id`,
           [item.sku, item.name, item.unit, item.perPersonPerDay, item.tracksExpiry],
         );
+        await saveBarcodes(tx, id, item.barcodes);
         await appendAudit(tx, {
           actorId: user.id,
           action: 'TAMBAH_BARANG',
@@ -215,7 +240,10 @@ export function masterRoutes(app: App, { pool }: Context) {
         const before = await first<{ unit: string; tracksExpiry: boolean }>(
           tx,
           `SELECT sku, name, unit, per_person_per_day::float8 AS "perPersonPerDay",
-                  tracks_expiry AS "tracksExpiry" FROM items WHERE id = $1 FOR UPDATE`,
+                  tracks_expiry AS "tracksExpiry",
+                  coalesce((SELECT array_agg(code ORDER BY code) FROM item_barcodes
+                            WHERE item_id = $1), '{}') AS barcodes
+           FROM items WHERE id = $1 FOR UPDATE`,
           [id],
         );
         if (!before) throw notFound('Barang');
@@ -236,6 +264,7 @@ export function masterRoutes(app: App, { pool }: Context) {
                   tracks_expiry = $6 WHERE id = $1`,
           [id, after.sku, after.name, after.unit, after.perPersonPerDay, after.tracksExpiry],
         );
+        await saveBarcodes(tx, id, after.barcodes);
         await appendAudit(tx, {
           actorId: user.id,
           action: 'UBAH_BARANG',

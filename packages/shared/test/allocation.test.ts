@@ -76,6 +76,41 @@ describe('planAllocation', () => {
     ]);
   });
 
+  it('tidak memakai jalan putus, dan bagiannya diambil dari gudang yang masih terjangkau', () => {
+    const plan = planAllocation(
+      [demand({ requestId: 1, poskoId: 1 }), demand({ requestId: 2, poskoId: 2, outstanding: 50 })],
+      [
+        supply({ warehouseId: 5, available: 100 }),
+        supply({ warehouseId: 9, available: 50, location: bukittinggi }),
+      ],
+      [{ warehouseId: 5, poskoId: 1, blocked: true, roadKm: null }],
+    );
+    expect(plan.some((l) => l.warehouseId === 5 && l.poskoId === 1)).toBe(false);
+    const fromNine = plan.filter((l) => l.poskoId === 1).reduce((sum, l) => sum + l.quantity, 0);
+    expect(fromNine).toBe(50);
+    // Posko 2 tetap dilayani gudang 5 yang dekat, dan stok gudang 5 tidak dibiarkan menganggur.
+    expect(plan.find((l) => l.poskoId === 2)).toMatchObject({ warehouseId: 5, quantity: 50 });
+  });
+
+  it('jarak tempuh yang dicatat menggantikan garis lurus saat memilih gudang', () => {
+    const plan = planAllocation(
+      [demand({ outstanding: 100 })],
+      [supply({ warehouseId: 5 }), supply({ warehouseId: 9, location: bukittinggi })],
+      [{ warehouseId: 5, poskoId: 1, blocked: false, roadKm: 300 }],
+    );
+    expect(plan).toHaveLength(1);
+    expect(plan[0]).toMatchObject({ warehouseId: 9, byRoad: false });
+    const detour = planAllocation(
+      [demand({ outstanding: 150 })],
+      [supply({ warehouseId: 5 }), supply({ warehouseId: 9, location: bukittinggi })],
+      [{ warehouseId: 5, poskoId: 1, blocked: false, roadKm: 300 }],
+    );
+    expect(detour.find((l) => l.warehouseId === 5)).toMatchObject({
+      distanceKm: 300,
+      byRoad: true,
+    });
+  });
+
   it('jarak Padang–Bukittinggi masuk akal', () => {
     expect(distanceKm(padang, bukittinggi)).toBeGreaterThan(70);
     expect(distanceKm(padang, bukittinggi)).toBeLessThan(73);
@@ -141,6 +176,50 @@ describe('sifat yang harus selalu berlaku', () => {
         }
       }),
       { numRuns: 500 },
+    );
+  });
+
+  it('dengan jalan putus: tidak pernah lewat jalan putus, baris tetap unik, stok terjangkau habis', () => {
+    const routes = fc.array(
+      fc.record({
+        warehouseId: fc.integer({ min: 1, max: 5 }),
+        poskoId: fc.integer({ min: 1, max: 4 }),
+        blocked: fc.boolean(),
+        roadKm: fc.option(fc.double({ min: 1, max: 500, noNaN: true })),
+      }),
+      { maxLength: 10 },
+    );
+    fc.assert(
+      fc.property(demands, supplies, routes, (ds, ss, rs) => {
+        // Satu aturan per rute, seperti di database.
+        const rules = [...new Map(rs.map((r) => [`${r.warehouseId}:${r.poskoId}`, r])).values()];
+        const blocked = new Set(
+          rules.filter((r) => r.blocked).map((r) => `${r.warehouseId}:${r.poskoId}`),
+        );
+        const plan = planAllocation(ds, ss, rules);
+        expect(plan.some((l) => blocked.has(`${l.warehouseId}:${l.poskoId}`))).toBe(false);
+        const keys = plan.map((l) => `${l.requestId}:${l.warehouseId}:${l.itemId}`);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const s of ss) {
+          const used = plan.filter((l) => l.warehouseId === s.warehouseId && l.itemId === s.itemId);
+          expect(sum(used, (l) => l.quantity)).toBeLessThanOrEqual(s.available);
+        }
+        for (const d of ds) {
+          const got = plan.filter((l) => l.requestId === d.requestId && l.itemId === d.itemId);
+          const total = sum(got, (l) => l.quantity);
+          expect(total).toBeLessThanOrEqual(d.outstanding);
+          // Masih kurang hanya bila semua gudang yang terjangkau sudah habis untuk barang ini.
+          if (total < d.outstanding) {
+            for (const s of ss.filter((x) => x.itemId === d.itemId)) {
+              if (blocked.has(`${s.warehouseId}:${d.poskoId}`)) continue;
+              const used = plan.filter(
+                (l) => l.warehouseId === s.warehouseId && l.itemId === s.itemId,
+              );
+              expect(sum(used, (l) => l.quantity)).toBe(s.available);
+            }
+          }
+        }
+      }),
     );
   });
 

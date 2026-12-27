@@ -26,8 +26,10 @@ import { photoRoutes } from './modules/photos.ts';
 import { pushRoutes } from './modules/push.ts';
 import { reportRoutes } from './modules/reports.ts';
 import { requestRoutes } from './modules/requests.ts';
+import { routeRoutes } from './modules/routes.ts';
 import { shipmentRoutes } from './modules/shipments.ts';
 import { stockRoutes } from './modules/stock.ts';
+import { systemRoutes } from './modules/system.ts';
 
 /** Kesalahan data yang wajar dari PostgreSQL, diterjemahkan agar tidak menjadi galat 500. */
 const PG_ERRORS: Record<string, [status: number, code: string, message: string]> = {
@@ -76,6 +78,8 @@ export async function buildApp(config: Config, pool: Pool) {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        // wasm-unsafe-eval: pembaca kode batang (WebAssembly) di browser tanpa BarcodeDetector.
+        scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         // blob: untuk pratinjau foto bukti yang baru dipilih, sebelum dikirim.
         imgSrc: ["'self'", 'data:', 'blob:'],
@@ -109,7 +113,7 @@ export async function buildApp(config: Config, pool: Pool) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Siaga Logistik API', version: '0.5.0' },
+      info: { title: 'Siaga Logistik API', version: '0.6.0' },
     },
     transform: jsonSchemaTransform,
   });
@@ -141,11 +145,13 @@ export async function buildApp(config: Config, pool: Pool) {
       stockRoutes(api, context);
       requestRoutes(api, context);
       allocationRoutes(api, context);
+      routeRoutes(api, context);
       shipmentRoutes(api, context);
       photoRoutes(api, context);
       pushRoutes(api, context);
       reportRoutes(api, context);
       auditRoutes(api, context);
+      systemRoutes(api, context);
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
     },
     { prefix: '/api' },

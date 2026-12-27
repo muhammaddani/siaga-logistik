@@ -354,6 +354,9 @@ describe('matriks hak akses', () => {
     'POST /requests/{id}/cancel': [...CENTRAL, 'posko.melati'],
     'GET /allocation/plan': CENTRAL,
     'POST /allocation/approve': CENTRAL,
+    'GET /routes': CENTRAL,
+    'POST /routes': CENTRAL,
+    'POST /routes/clear': CENTRAL,
     'GET /shipments': EVERYONE,
     'POST /shipments/{id}/dispatch': [...CENTRAL, 'gudang.padang'],
     'POST /shipments/{id}/receive': [...CENTRAL, 'posko.melati'],
@@ -370,6 +373,8 @@ describe('matriks hak akses', () => {
     'GET /reports/pengiriman.csv': EVERYONE,
     'GET /audit': CENTRAL,
     'GET /audit/verify': CENTRAL,
+    'POST /audit/seal-check': CENTRAL,
+    'GET /system/storage': ['admin'],
   };
   const PUBLIC = ['POST /auth/login', 'POST /auth/logout'];
 
@@ -419,6 +424,15 @@ describe('matriks hak akses', () => {
       'POST /allocation/approve': {
         lines: [{ requestId: 1, warehouseId: padang, itemId: 1, quantity: 1 }],
       },
+      'POST /routes': {
+        warehouseId: padang,
+        poskoId: melati,
+        blocked: true,
+        roadKm: null,
+        note: 'x',
+      },
+      'POST /routes/clear': { warehouseId: padang, poskoId: melati },
+      'POST /audit/seal-check': { seal: '1-0000000000000000' },
       'POST /shipments/{id}/dispatch': { driverName: 'x', vehicle: 'x' },
       'POST /shipments/{id}/receive': {
         receiverName: 'x',

@@ -42,6 +42,15 @@ export interface SupplyLine {
   location: Point;
 }
 
+/** Kondisi jalan dari satu gudang ke satu posko yang ditandai koordinator. */
+export interface RouteRule {
+  warehouseId: number;
+  poskoId: number;
+  blocked: boolean;
+  /** Jarak tempuh nyata; null berarti pakai garis lurus. */
+  roadKm: number | null;
+}
+
 export interface PriorityScore {
   total: number;
   urgency: number;
@@ -56,6 +65,8 @@ export interface PlanLine {
   itemId: number;
   quantity: number;
   distanceKm: number;
+  /** true bila jaraknya jarak tempuh yang dicatat, bukan garis lurus. */
+  byRoad: boolean;
   score: PriorityScore;
 }
 
@@ -137,8 +148,17 @@ export function shareProportionally(supply: number, caps: number[], weights: num
   return result;
 }
 
-export function planAllocation(demands: DemandLine[], supplies: SupplyLine[]): PlanLine[] {
+/**
+ * Jalan putus tidak pernah dipakai; jarak tempuh yang dicatat menggantikan garis lurus. Bagian
+ * posko yang gudang terdekatnya tidak terjangkau diambil dari gudang lain yang masih terjangkau.
+ */
+export function planAllocation(
+  demands: DemandLine[],
+  supplies: SupplyLine[],
+  routes: RouteRule[] = [],
+): PlanLine[] {
   const plan: PlanLine[] = [];
+  const rules = new Map(routes.map((r) => [`${r.warehouseId}:${r.poskoId}`, r]));
   const itemIds = [...new Set(demands.map((d) => d.itemId))].sort((a, b) => a - b);
 
   for (const itemId of itemIds) {
@@ -156,16 +176,37 @@ export function planAllocation(demands: DemandLine[], supplies: SupplyLine[]): P
       ranked.map((r) => r.demand.outstanding * r.score.total),
     );
 
-    ranked.forEach(({ demand, score }, index) => {
-      let needed = shares[index] ?? 0;
-      const nearest = stock
-        .map((source) => ({ source, distance: distanceKm(source.location, demand.location) }))
-        .sort((a, b) => a.distance - b.distance || a.source.warehouseId - b.source.warehouseId);
-      for (const { source, distance } of nearest) {
+    const given = ranked.map(() => 0);
+    const take = (index: number, wanted: number) => {
+      const entry = ranked[index];
+      if (!entry) return;
+      const { demand, score } = entry;
+      let needed = wanted;
+      const reachable = stock.flatMap((source) => {
+        const rule = rules.get(`${source.warehouseId}:${demand.poskoId}`);
+        if (rule?.blocked) return [];
+        const distance = rule?.roadKm ?? distanceKm(source.location, demand.location);
+        return [{ source, distance, byRoad: rule?.roadKm != null }];
+      });
+      reachable.sort(
+        (a, b) => a.distance - b.distance || a.source.warehouseId - b.source.warehouseId,
+      );
+      for (const { source, distance, byRoad } of reachable) {
         const quantity = Math.min(needed, source.available);
         if (quantity === 0) continue;
         source.available -= quantity;
         needed -= quantity;
+        given[index] = (given[index] ?? 0) + quantity;
+        const same = plan.find(
+          (l) =>
+            l.requestId === demand.requestId &&
+            l.warehouseId === source.warehouseId &&
+            l.itemId === itemId,
+        );
+        if (same) {
+          same.quantity += quantity;
+          continue;
+        }
         plan.push({
           requestId: demand.requestId,
           poskoId: demand.poskoId,
@@ -173,10 +214,29 @@ export function planAllocation(demands: DemandLine[], supplies: SupplyLine[]): P
           itemId,
           quantity,
           distanceKm: Math.round(distance * 10) / 10,
+          byRoad,
           score,
         });
       }
-    });
+    };
+
+    // Posko yang pilihan gudangnya paling sedikit (karena jalan putus) mengambil bagiannya lebih
+    // dulu, agar gudang satu-satunya yang terjangkau tidak lebih dulu dihabiskan posko lain yang
+    // masih punya pilihan. Tanpa jalan putus semua sama, sehingga urutannya tetap urutan prioritas.
+    const options = ranked.map(
+      ({ demand }) =>
+        stock.filter((s) => !rules.get(`${s.warehouseId}:${demand.poskoId}`)?.blocked).length,
+    );
+    const order = ranked
+      .map((_, index) => index)
+      .sort((a, b) => (options[a] ?? 0) - (options[b] ?? 0) || a - b);
+    for (const index of order) take(index, shares[index] ?? 0);
+    // Bila ada jalan putus, sebagian bagian mungkin tidak terpenuhi padahal stok di gudang lain
+    // masih ada. Putaran kedua membagikan sisa stok itu ke yang masih kurang, prioritas tertinggi
+    // lebih dulu. Tanpa jalan putus putaran ini tidak mengubah apa pun.
+    for (const [index, { demand }] of ranked.entries()) {
+      take(index, demand.outstanding - (given[index] ?? 0));
+    }
   }
   return plan;
 }

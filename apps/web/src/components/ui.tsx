@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { type Command, runCommand, useMe, useNames } from '../lib/store.ts';
 import { expiryBadge, formatDate, type Tone, today } from './format.ts';
+import { ScanButton } from './scanner.tsx';
 
 export const Badge = ({ value: [label, tone] }: { value: [string, Tone] }) => (
   <span className={`badge ${tone}`}>{label}</span>
@@ -162,6 +163,32 @@ export function LinesEditor({
     setDraft(draft.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const needsExpiry = (line: DraftLine) =>
     withExpiry && items.some((i) => String(i.id) === line.itemId && i.tracksExpiry);
+  const [scanned, setScanned] = useState('');
+
+  /** Isi baris kosong pertama dengan barang dari kode batang, atau tambah baris baru. */
+  const fromBarcode = (code: string) => {
+    const item = items.find((i) => i.barcodes.includes(code));
+    if (!item) {
+      return `Kode ${code} belum terdaftar. Pilih barangnya dari daftar, lalu minta koordinator atau admin menambahkan kode ini di Data induk → Barang.`;
+    }
+    const id = String(item.id);
+    // Barang berkedaluwarsa boleh muncul beberapa kali: satu baris per tanggal.
+    const repeatable = withExpiry && item.tracksExpiry;
+    if (!repeatable && draft.some((l) => l.itemId === id)) {
+      setScanned(`${item.name} sudah ada di daftar. Ubah jumlahnya bila perlu.`);
+      return null;
+    }
+    const empty = draft.find((l) => l.itemId === '');
+    setDraft(
+      empty
+        ? draft.map((l) => (l === empty ? { ...l, itemId: id, expiresOn: '' } : l))
+        : [...draft, { ...blank(), itemId: id }],
+    );
+    setScanned(
+      `${item.name} ditambahkan. Isi jumlahnya${repeatable ? ' dan tanggal kedaluwarsanya' : ''}.`,
+    );
+    return null;
+  };
 
   return (
     <fieldset className="lines" aria-labelledby={legend}>
@@ -224,9 +251,17 @@ export function LinesEditor({
           )}
         </div>
       ))}
-      <button type="button" className="quiet" onClick={() => setDraft([...draft, blank()])}>
-        + Tambah barang
-      </button>
+      <div className="actions">
+        <button type="button" className="quiet" onClick={() => setDraft([...draft, blank()])}>
+          + Tambah barang
+        </button>
+        <ScanButton onCode={fromBarcode} />
+      </div>
+      {scanned && (
+        <p className="outcome" role="status">
+          {scanned}
+        </p>
+      )}
     </fieldset>
   );
 }

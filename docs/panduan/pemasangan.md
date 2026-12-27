@@ -78,7 +78,7 @@ Spesifikasi server minimum belum diukur. Sebagai gambaran, di sebuah laptop deng
 
 Ulangi uji ini dengan `scripts/uji-beban.mjs` di server Anda sendiri. Lihat [uji beban dan keamanan](#uji-beban-dan-keamanan).
 
-**Ruang disk untuk foto bukti.** Foto disimpan di database agar ikut tercadangkan. Satu foto biasanya 200–400 KB, paling besar 1 MB, dan paling banyak 5 per kiriman. Sebagai perkiraan, 1.000 kiriman dengan 3 foto masing-masing butuh sekitar 1 GB, di database dan di setiap berkas cadangan. Sediakan ruang untuk database ditambah beberapa cadangan.
+**Ruang disk untuk foto bukti.** Foto disimpan di database agar ikut tercadangkan. Satu foto biasanya 200–400 KB, paling besar 1 MB, dan paling banyak 5 per kiriman. Sebagai perkiraan, 1.000 kiriman dengan 3 foto masing-masing butuh sekitar 1 GB, di database dan di setiap berkas cadangan. Sediakan ruang untuk database ditambah beberapa cadangan. Admin bisa memantaunya di aplikasi; lihat [ruang disk](#ruang-disk).
 
 ### 1. Ambil kode dan atur `.env`
 
@@ -217,6 +217,17 @@ Arahkan pemantau uptime ke `/readyz`.
 
 Kontainer otomatis menyala lagi setelah server dinyalakan ulang atau aplikasi berhenti karena kesalahan.
 
+### Ruang disk
+
+Halaman pertama admin menampilkan besar database dan foto bukti, sisa ruang disk, dan perkiraan kapan disk penuh pada laju foto seminggu terakhir. Kalau sisa disk di bawah 15% atau diperkirakan habis dalam 30 hari, peringatannya muncul juga di **Perlu tindakan** admin.
+
+Sisa disk dibaca dari disk tempat database berada: `compose.yaml` memasang volume database ke kontainer aplikasi hanya untuk dibaca, di `/var/lib/siaga/database` (`STORAGE_PATH`). Aplikasi tidak membaca isinya. Kalau database Anda berada di server lain, isi `STORAGE_PATH` dengan folder di disk yang ingin dipantau, atau pantau disk server database dengan alat Anda sendiri.
+
+Saat disk hampir penuh:
+
+1. Pindahkan berkas cadangan lama di `BACKUP_DIR` (bawaannya folder `cadangan`) ke tempat lain, atau perkecil `BACKUP_KEEP_DAYS`. Lihat [cadangan otomatis](#5-cadangan-otomatis).
+2. Perbesar disk server, lalu jalankan `docker compose up -d` lagi.
+
 ### Menghentikan
 
 ```sh
@@ -241,7 +252,7 @@ Untuk operasi baru di tempat lain, buat pemasangan baru dengan database kosong.
 
 - Buka hanya port 80 dan 443 (dan SSH) di firewall server. Dengan `compose.prod.yaml`, aplikasi dan database tidak membuka port apa pun ke luar, dan `scripts/uji-server.mjs` memeriksanya.
 - Perbarui sistem operasi dan Docker secara berkala.
-- Batasi siapa yang bisa masuk ke server lewat SSH. Siapa pun yang punya akses ke server bisa mengubah database secara langsung, dan hanya hash audit yang disimpan di luar sistem yang bisa membuktikannya.
+- Batasi siapa yang bisa masuk ke server lewat SSH. Siapa pun yang punya akses ke server bisa mengubah database secara langsung, dan hanya [kode penutup audit](koordinator.md#kode-penutup) yang dicatat di luar sistem yang bisa membuktikannya.
 - Jangan simpan `.env` atau berkas cadangan di Git.
 - Laporkan celah keamanan lewat jalur di [SECURITY.md](../../SECURITY.md).
 

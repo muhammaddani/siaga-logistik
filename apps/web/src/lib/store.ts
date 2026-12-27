@@ -5,8 +5,10 @@ import type {
   Location,
   Movement,
   Plan,
+  RouteCondition,
   Shipment,
   StockRow,
+  StorageStatus,
   User,
   UserAccount,
 } from '@siaga/shared';
@@ -69,6 +71,8 @@ export const queries = {
   plan: resource<Plan>('plan', '/allocation/plan'),
   users: resource<UserAccount[]>('users'),
   audit: history<AuditEntry>('audit'),
+  routes: resource<RouteCondition[]>('routes'),
+  storage: resource<StorageStatus>('storage', '/system/storage'),
 };
 
 export function useMe(): User {

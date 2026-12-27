@@ -23,6 +23,7 @@ function useTasks(): Task[] {
   const { data: stock = [] } = useQuery(queries.stock);
   const { data: shipments = [] } = useQuery(queries.shipments);
   const { data: requests = [] } = useQuery({ ...queries.requests, enabled: me.role !== 'GUDANG' });
+  const { data: storage } = useQuery({ ...queries.storage, enabled: me.role === 'ADMIN' });
   const central = me.locationId === null;
   const age = (iso: string) => (Date.now() - new Date(iso).getTime()) / HOUR;
   const urgent: Task[] = [];
@@ -121,6 +122,17 @@ function useTasks(): Task[] {
         to: '/alokasi',
       });
     }
+  }
+  if (storage && storage.level !== 'AMAN') {
+    (storage.level === 'GENTING' ? urgent : later).unshift({
+      key: 'disk',
+      tone: storage.level === 'GENTING' ? ['Disk hampir penuh', 'critical'] : ['Disk', 'warning'],
+      text:
+        storage.daysLeft !== null
+          ? `Ruang disk server diperkirakan habis dalam ${formatNumber(storage.daysLeft)} hari. Tambah disk sebelum foto dan catatan tidak bisa disimpan`
+          : 'Ruang disk server tinggal sedikit. Tambah disk sebelum foto dan catatan tidak bisa disimpan',
+      to: '/',
+    });
   }
   return [...urgent, ...later];
 }

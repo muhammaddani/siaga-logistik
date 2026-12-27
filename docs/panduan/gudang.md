@@ -43,6 +43,7 @@ Catat setiap bantuan begitu diturunkan dan dihitung, sebelum disusun di rak.
 2. Isi **Asal bantuan**: nama lembaga, donatur, atau sumber anggaran.
 3. Di bagian **Barang**, pilih barang dan isi jumlahnya.
 4. Untuk barang yang punya tanggal kedaluwarsa (misalnya beras, air, mi), muncul kolom **Kedaluwarsa**. Isi tanggal yang tertera di kemasan.
+   Lebih cepat: tekan **Pindai kode batang**, lalu arahkan kamera HP ke kode batang di kemasan. Barangnya langsung terpilih, tinggal isi jumlah dan tanggalnya. Pemindai genggam juga bisa dipakai. Kalau kodenya belum terdaftar, pilih barang dari daftar dan minta koordinator menambahkan kodenya.
 5. Kalau satu jenis barang datang dengan beberapa tanggal kedaluwarsa, buat satu baris untuk setiap tanggal. Tekan **+ Tambah barang**, pilih barang yang sama, lalu isi jumlah dan tanggalnya.
 6. Isi **Catatan** kalau perlu, misalnya nomor surat pengantar dari donatur.
 7. Tekan **Simpan bantuan masuk**.

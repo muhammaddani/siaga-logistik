@@ -12,6 +12,8 @@ Admin punya semua kemampuan koordinator (lihat [panduan koordinator](koordinator
 > 4. Sampaikan nama pengguna dan kata sandi awal **langsung** kepada orangnya.
 > 5. Catat stok awal setiap gudang lewat **Stok → Catat bantuan masuk**.
 >
+> **Setiap hari:** lihat kartu **Ruang penyimpanan server** di halaman pertama, dan cetak **kode penutup** di **Audit**.
+>
 > **Saat petugas lupa kata sandi:** **Data induk → Pengguna → Reset sandi.**
 > **Saat petugas berhenti bertugas atau HP-nya hilang:** **Nonaktifkan** akunnya.
 
@@ -80,6 +82,23 @@ Anda tidak bisa menonaktifkan akun sendiri. Pastikan selalu ada paling tidak dua
 
 - Tinjau daftar **Pengguna** setiap minggu. Nonaktifkan akun yang tidak dipakai lagi.
 - Pakai akun admin hanya untuk pekerjaan admin. Untuk pekerjaan sehari-hari, pakai akun koordinator terpisah.
-- Jalankan **Audit → Periksa keutuhan** setiap hari dan simpan hash terakhir di luar sistem.
+- Jalankan **Audit → Periksa keutuhan** setiap hari, lalu cetak atau catat **kode penutup** dan simpan di luar sistem. Lihat [kode penutup](koordinator.md#kode-penutup).
+- Perhatikan kartu **Ruang penyimpanan server**. Lihat bagian berikut.
 - Pastikan pemasang server menjalankan cadangan database terjadwal dan pernah menguji pemulihannya.
 - Kalau mendapat laporan celah keamanan, ikuti jalur di [SECURITY.md](../../SECURITY.md).
+
+## Ruang penyimpanan server
+
+Foto bukti paling cepat menghabiskan disk server. Halaman pertama admin menampilkan kartu **Ruang penyimpanan server**:
+
+- **Database:** besar seluruh data.
+- **Foto bukti:** jumlah dan besarnya, serta pertambahan rata-rata per hari selama seminggu terakhir.
+- **Sisa disk:** ruang kosong di disk tempat database berada, dan perkiraan cukup untuk berapa hari lagi pada laju sekarang.
+
+Tandanya:
+
+- **Aman:** tidak perlu tindakan.
+- **Perlu diperhatikan:** sisa disk di bawah 15%, atau diperkirakan habis dalam 30 hari. Muncul juga di **Perlu tindakan**.
+- **Genting:** sisa disk di bawah 5%, atau diperkirakan habis dalam 7 hari.
+
+Kalau tandanya tidak **Aman**, minta pemasang server menambah disk atau memindahkan cadangan lama ke tempat lain. Bila disk penuh, catatan baru dan foto bukti tidak bisa disimpan. Lihat [panduan pemasangan](pemasangan.md#ruang-disk).

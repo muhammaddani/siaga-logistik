@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { coverageTone, formatNumber } from '../components/format.ts';
+import { coverageTone, formatBytes, formatNumber } from '../components/format.ts';
 import { Tasks } from '../components/tasks.tsx';
 import { Badge, CommandForm, Empty, Field, integer, Page, Scroll } from '../components/ui.tsx';
 import { queries, useMe, useNames } from '../lib/store.ts';
@@ -31,6 +31,7 @@ export function OverviewPage() {
       <Tasks />
       {me.role !== 'GUDANG' && <Coverage />}
       {me.role === 'POSKO' && <PopulationForm />}
+      {me.role === 'ADMIN' && <Storage />}
     </Page>
   );
 }
@@ -156,6 +157,56 @@ function PopulationForm() {
           </Field>
         </div>
       </CommandForm>
+    </section>
+  );
+}
+
+const STORAGE_TONE = {
+  AMAN: ['Aman', 'good'],
+  PERHATIAN: ['Perlu diperhatikan', 'warning'],
+  GENTING: ['Genting', 'critical'],
+} as const;
+
+/** Untuk admin: foto bukti paling cepat menghabiskan disk server. */
+function Storage() {
+  const { data: s } = useQuery(queries.storage);
+  if (!s) return null;
+  const used = s.diskTotalBytes !== null && s.diskFreeBytes !== null;
+  return (
+    <section className="card">
+      <div className="cardhead">
+        <h2>Ruang penyimpanan server</h2>
+        <Badge value={[...STORAGE_TONE[s.level]]} />
+      </div>
+      <dl className="facts">
+        <dt>Database</dt>
+        <dd>{formatBytes(s.databaseBytes)}</dd>
+        <dt>Foto bukti</dt>
+        <dd>
+          {formatNumber(s.photoCount)} foto, {formatBytes(s.photoBytes)}
+          <small>bertambah sekitar {formatBytes(s.photoBytesPerDay)} sehari</small>
+        </dd>
+        <dt>Sisa disk</dt>
+        <dd>
+          {used
+            ? `${formatBytes(s.diskFreeBytes ?? 0)} dari ${formatBytes(s.diskTotalBytes ?? 0)}`
+            : 'Tidak terbaca'}
+          {s.daysLeft !== null && (
+            <small>
+              {s.daysLeft > 3650
+                ? 'cukup untuk lebih dari 10 tahun pada laju sekarang'
+                : `cukup untuk sekitar ${formatNumber(s.daysLeft)} hari lagi pada laju sekarang`}
+            </small>
+          )}
+        </dd>
+      </dl>
+      {s.level !== 'AMAN' && (
+        <p className={`outcome ${s.level === 'GENTING' ? 'critical' : 'warning'}`} role="alert">
+          Tambah ruang disk server, atau pindahkan cadangan lama ke tempat lain. Bila disk penuh,
+          catatan baru dan foto bukti tidak bisa disimpan. Lihat panduan pemasangan, bagian ruang
+          disk.
+        </p>
+      )}
     </section>
   );
 }

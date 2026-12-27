@@ -41,6 +41,10 @@ Skor 5–100 = urgensi (maks 40) + kekurangan terhadap target 3 hari (maks 40) +
 
 Saat disetujui, server memeriksa ulang sisa kebutuhan dan stok di bawah kunci. Usulan yang basi ditolak dengan 409.
 
+**Kondisi jalan** (`route_conditions`) dicatat koordinator per pasangan gudang dan posko, dan ikut menjadi masukan fungsi yang sama. Jalan putus tidak pernah dipakai, dan jarak tempuh yang dicatat menggantikan garis lurus. Karena bagian proporsional dihitung sebelum memilih gudang, ada putaran kedua yang membagikan stok terjangkau yang masih tersisa ke posko yang bagiannya tidak terpenuhi akibat jalan putus. Tanpa jalan putus, putaran itu tidak mengubah apa pun, dan uji sifat acak memastikannya tidak pernah lewat jalan putus. Persetujuan juga menolak baris yang jalannya ditandai putus setelah usulan dihitung.
+
+**Kode batang** (`item_barcodes`) memetakan banyak kode kemasan ke satu barang; satu kode hanya untuk satu barang. Browser memakai `BarcodeDetector` bawaan bila ada, dan selain itu pembaca WebAssembly (`barcode-detector` dengan `zxing-wasm`) yang ikut di dalam aplikasi, bukan dari CDN. Berkas WebAssembly sekitar 1 MB itu tidak ikut diunduh saat memasang aplikasi; ia disimpan service worker saat pertama dipakai. CSP mengizinkan `'wasm-unsafe-eval'` untuk itu, tanpa membuka `'unsafe-eval'`. Kode juga bisa diketik atau dikirim pemindai genggam yang bekerja seperti papan ketik.
+
 ### 4. Luring lewat antrean, bukan sinkronisasi dua arah
 
 Petugas lapangan hanya menambah kejadian, jadi tidak perlu CRDT atau penggabungan konflik.
@@ -74,6 +78,8 @@ Notifikasi memakai Web Push standar: tanpa akun pihak ketiga, dan isinya terenkr
 ### 5. Jejak audit berantai
 
 Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan diserialkan dengan advisory lock. Ini membatasi jumlah tulis per detik, dan dapat diterima untuk beban kerja logistik.
+
+Rantai saja tidak bisa membuktikan bahwa catatan terakhir tidak dipotong, atau bahwa seluruh rantai tidak dihitung ulang oleh pemegang akses database. **Kode penutup** (`nomor-16 huruf hash`, 64 bit) dicetak atau dicatat di luar sistem setiap hari. `POST /audit/seal-check` memeriksa seluruh rantai lalu mencocokkan baris bernomor itu: tidak ada berarti dipotong, hash berbeda berarti ditulis ulang. Menulis ulang rantai sambil tetap cocok dengan 64 bit hash yang sudah tercetak tidak mungkin dilakukan dalam praktik.
 
 ### 6. Keamanan
 

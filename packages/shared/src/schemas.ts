@@ -109,6 +109,10 @@ export const UpdatePopulationInput = z
     path: ['vulnerable'],
   });
 
+/** Isi kode batang apa adanya: angka EAN/UPC atau teks Code 128, tanpa spasi. */
+export const BARCODE_PATTERN = /^[!-~]{3,64}$/;
+const barcode = z.string().trim().regex(BARCODE_PATTERN, 'Kode batang 3–64 karakter tanpa spasi');
+
 const itemFields = {
   sku: z
     .string()
@@ -119,9 +123,17 @@ const itemFields = {
   unit: text(20),
   perPersonPerDay: z.number().positive().max(1000).nullable(),
   tracksExpiry: z.boolean(),
+  /** Kode batang kemasan yang menunjuk barang ini. */
+  barcodes: z
+    .array(barcode)
+    .max(20)
+    .default([])
+    .refine((codes) => new Set(codes).size === codes.length, {
+      message: 'Kode batang yang sama tidak boleh ditulis dua kali',
+    }),
 };
 export const CreateItemInput = z.object(itemFields);
-export const Item = z.object({ id, ...itemFields });
+export const Item = z.object({ id, ...itemFields, barcodes: z.array(z.string()) });
 
 export const ReceiveStockInput = z.object({
   locationId: id,
@@ -209,6 +221,8 @@ export const PlanLineSchema = z.object({
   itemId: id,
   quantity,
   distanceKm: z.number(),
+  /** true bila jaraknya jarak tempuh yang dicatat koordinator, bukan garis lurus. */
+  byRoad: z.boolean(),
   score: z.object({
     total: z.number(),
     urgency: z.number(),
@@ -219,6 +233,28 @@ export const PlanLineSchema = z.object({
 export const Plan = z.object({
   lines: z.array(PlanLineSchema),
   unmet: z.array(z.object({ itemId: id, quantity })),
+});
+
+const routeFields = {
+  warehouseId: id,
+  poskoId: id,
+  /** Jalan tidak bisa dilewati: usulan tidak mengambil dari gudang ini untuk posko ini. */
+  blocked: z.boolean(),
+  /** Jarak tempuh nyata dalam km, misalnya karena harus memutar. */
+  roadKm: z.number().positive().max(10_000).nullable(),
+};
+export const SetRouteInput = z
+  .object({ ...routeFields, note: text(300) })
+  .refine((r) => r.blocked || r.roadKm !== null, {
+    message: 'Tandai jalannya putus, atau isi jarak tempuhnya',
+    path: ['roadKm'],
+  });
+export const RouteKey = z.object({ warehouseId: id, poskoId: id });
+export const RouteCondition = z.object({
+  ...routeFields,
+  note: z.string(),
+  updatedByName: z.string(),
+  updatedAt: z.string(),
 });
 
 const allocationKey = (l: { requestId: number; warehouseId: number; itemId: number }) =>
@@ -321,7 +357,30 @@ export const AuditVerification = z.object({
   valid: z.boolean(),
   checked: z.number().int(),
   brokenAt: id.nullable(),
+  headId: id.nullable(),
   headHash: z.string().nullable(),
+});
+
+/** Kode penutup yang dicatat di luar sistem, misalnya "1234-ab12 cd34 ef56 7890". */
+export const SealCheckInput = z.object({ seal: z.string().trim().min(1).max(100) });
+export const SealCheck = z.object({
+  /** COCOK: catatan itu masih ada dan rantainya utuh sampai sekarang. */
+  status: z.enum(['COCOK', 'TIDAK_ADA', 'BERBEDA', 'RUSAK', 'TIDAK_TERBACA']),
+  message: z.string(),
+});
+
+export const StorageStatus = z.object({
+  databaseBytes: z.number(),
+  photoBytes: z.number(),
+  photoCount: z.number().int(),
+  /** Pertambahan foto rata-rata per hari selama 7 hari terakhir. */
+  photoBytesPerDay: z.number(),
+  /** Ruang disk server; null bila tidak bisa dibaca. */
+  diskTotalBytes: z.number().nullable(),
+  diskFreeBytes: z.number().nullable(),
+  /** Perkiraan hari sampai disk penuh pada laju sekarang; null bila tidak bertambah. */
+  daysLeft: z.number().nullable(),
+  level: z.enum(['AMAN', 'PERHATIAN', 'GENTING']),
 });
 
 export const Created = z.object({ id });
@@ -356,3 +415,6 @@ export type Shipment = z.infer<typeof Shipment>;
 export type ReportSummary = z.infer<typeof ReportSummary>;
 export type AuditEntry = z.infer<typeof AuditEntry>;
 export type AuditVerification = z.infer<typeof AuditVerification>;
+export type RouteCondition = z.infer<typeof RouteCondition>;
+export type SealCheck = z.infer<typeof SealCheck>;
+export type StorageStatus = z.infer<typeof StorageStatus>;

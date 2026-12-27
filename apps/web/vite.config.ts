@@ -32,6 +32,15 @@ export default defineConfig({
         // Penangan notifikasi ke HP.
         importScripts: ['push-sw.js'],
         navigateFallbackDenylist: [/^\/api\//, /^\/(healthz|readyz)$/],
+        // Pembaca kode batang untuk browser tanpa BarcodeDetector (sekitar 1 MB). Tidak ikut
+        // diunduh saat memasang aplikasi agar hemat kuota; disimpan saat pertama kali dipakai.
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/.*\.wasm$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'pembaca-kode-batang', expiration: { maxEntries: 2 } },
+          },
+        ],
       },
     }),
   ],

@@ -1,7 +1,14 @@
-import type { Item, Location, Role, UserAccount } from '@siaga/shared';
+import {
+  BARCODE_PATTERN,
+  type Item,
+  type Location,
+  type Role,
+  type UserAccount,
+} from '@siaga/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '../components/format.ts';
+import { ScanButton } from '../components/scanner.tsx';
 import {
   Badge,
   CommandForm,
@@ -104,7 +111,55 @@ const itemBody = (form: FormData) => ({
   unit: text(form, 'unit'),
   perPersonPerDay: text(form, 'need') ? Number(text(form, 'need')) : null,
   tracksExpiry: form.has('tracksExpiry'),
+  barcodes: [
+    ...new Set(
+      text(form, 'barcodes')
+        .split(/[\s,]+/)
+        .filter(Boolean),
+    ),
+  ],
 });
+
+/** Kode batang kemasan: diketik dipisah koma, atau dipindai satu per satu. */
+function BarcodeField({ item }: { item?: Item }) {
+  const { items } = useNames();
+  const initial = (item?.barcodes ?? []).join(', ');
+  const [value, setValue] = useState(initial);
+  // Isian ini dikendalikan React, jadi ikut dikosongkan saat formulirnya direset setelah tersimpan.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const form = input.current?.form;
+    const reset = () => setValue(initial);
+    form?.addEventListener('reset', reset);
+    return () => form?.removeEventListener('reset', reset);
+  }, [initial]);
+  const add = (code: string) => {
+    if (!BARCODE_PATTERN.test(code))
+      return `Kode ${code} tidak bisa dipakai: 3–64 karakter tanpa spasi.`;
+    const owner = items.find((i) => i.id !== item?.id && i.barcodes.includes(code));
+    if (owner) return `Kode ${code} sudah dipakai untuk ${owner.name}.`;
+    const codes = value.split(/[\s,]+/).filter(Boolean);
+    if (!codes.includes(code)) setValue([...codes, code].join(', '));
+    return null;
+  };
+  return (
+    <div className="stack">
+      <Field
+        label="Kode batang kemasan"
+        hint="Tidak wajib. Satu barang boleh punya beberapa kode; pisahkan dengan koma."
+      >
+        <input
+          ref={input}
+          name="barcodes"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </Field>
+      <ScanButton label="Pindai untuk menambah kode" onCode={add} />
+    </div>
+  );
+}
 
 const ItemFields = ({ item }: { item?: Item }) => (
   <>
@@ -137,6 +192,7 @@ const ItemFields = ({ item }: { item?: Item }) => (
       <input name="tracksExpiry" type="checkbox" defaultChecked={item?.tracksExpiry ?? true} />
       Punya tanggal kedaluwarsa
     </label>
+    <BarcodeField item={item} />
   </>
 );
 
@@ -176,7 +232,10 @@ function Items() {
               <tr key={i.id}>
                 <th scope="row">
                   {i.name}
-                  <small>{i.sku}</small>
+                  <small>
+                    {i.sku}
+                    {i.barcodes.length > 0 && ` · ${i.barcodes.length} kode batang`}
+                  </small>
                 </th>
                 <td>{i.unit}</td>
                 <td className="num">{i.perPersonPerDay?.toLocaleString('id-ID') ?? '–'}</td>

@@ -1,6 +1,6 @@
-import { AuditEntry, AuditVerification } from '@siaga/shared';
+import { AuditEntry, AuditVerification, SealCheck, SealCheckInput } from '@siaga/shared';
 import { z } from 'zod';
-import { verifyAudit } from '../lib/audit.ts';
+import { checkSeal, verifyAudit } from '../lib/audit.ts';
 import { allow } from '../lib/auth.ts';
 import { rows } from '../lib/db.ts';
 import type { App, Context } from './types.ts';
@@ -33,5 +33,20 @@ export function auditRoutes(app: App, { pool }: Context) {
     '/audit/verify',
     { schema: { tags: ['Audit'], response: { 200: AuditVerification } }, preHandler },
     () => verifyAudit(pool),
+  );
+
+  // POST agar kode penutup tidak tercatat di log alamat; ini hanya membaca.
+  app.post(
+    '/audit/seal-check',
+    {
+      schema: {
+        tags: ['Audit'],
+        summary: 'Cocokkan kode penutup yang dicatat di luar sistem',
+        body: SealCheckInput,
+        response: { 200: SealCheck },
+      },
+      preHandler,
+    },
+    (request) => checkSeal(pool, request.body.seal),
   );
 }

@@ -63,7 +63,7 @@ Kelompok rentan tidak boleh lebih besar dari total pengungsi.
    - **Kritis:** tanpa barang ini ada orang yang terancam keselamatannya hari ini.
    - **Sedang:** dibutuhkan dalam satu sampai dua hari.
    - **Rendah:** untuk persediaan.
-3. Di bagian **Barang**, pilih barang dan isi jumlahnya. Tekan **+ Tambah barang** untuk barang berikutnya, atau ✕ untuk menghapus baris.
+3. Di bagian **Barang**, pilih barang dan isi jumlahnya. Tekan **+ Tambah barang** untuk barang berikutnya, atau ✕ untuk menghapus baris. Kalau kemasannya ada di depan Anda, tekan **Pindai kode batang** dan arahkan kamera ke kodenya: barangnya terpilih sendiri.
 4. Isi **Catatan** kalau perlu, misalnya "untuk 40 balita" atau "jalan masuk hanya bisa motor".
 5. Tekan **Kirim permintaan**.
 
@@ -128,7 +128,7 @@ Setiap barang yang keluar dari posko dicatat di sini, supaya stok di sistem sama
 <img src="gambar/posko-pembagian.png" alt="Formulir Catat pembagian ke pengungsi berisi 120 bungkus mi instan untuk makan siang tenda A" width="300">
 
 1. Buka **Stok**, bagian **Catat pembagian ke pengungsi**.
-2. Pilih barang dan isi jumlahnya. Tambah baris untuk barang lain.
+2. Pilih barang dan isi jumlahnya, atau tekan **Pindai kode batang** dan arahkan kamera ke kemasannya. Tambah baris untuk barang lain.
 3. Isi **Catatan**, misalnya "makan siang tenda A" atau "paket keluarga RT 03".
 4. Tekan **Simpan pembagian**.
 

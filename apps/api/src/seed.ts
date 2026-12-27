@@ -72,6 +72,14 @@ export async function seedDemo(pool: Pool): Promise<void> {
     const air = await item('AIR', 'Air minum', 'liter', 2.5, true);
     const mie = await item('MIE', 'Mi instan', 'bungkus', 1, true);
     const selimut = await item('SELIMUT', 'Selimut', 'lembar', null, false);
+    // Kode batang contoh berawalan 2: rentang GS1 untuk pemakaian internal, tidak bentrok dengan
+    // kode produk sungguhan.
+    await tx.query(
+      `INSERT INTO item_barcodes (code, item_id)
+       VALUES ('2000000000015', $1), ('2000000000022', $2), ('2000000000039', $3),
+              ('2000000000046', $4)`,
+      [beras, air, mie, selimut],
+    );
 
     const user = (username: string, name: string, role: string, locationId: number | null) =>
       insertId(

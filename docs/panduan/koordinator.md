@@ -18,7 +18,9 @@ Untuk koordinator logistik di pusat. Anda melihat semua gudang dan posko, memutu
 > - Barang di kiriman ternyata kedaluwarsa atau tidak ada di rak → **batalkan kiriman** sebelum berangkat, lalu alokasikan ulang.
 > - Kiriman tiba dengan selisih → kekurangannya otomatis kembali ke kebutuhan. Alokasikan lagi, dan telusuri selisihnya.
 >
-> **Setiap akhir hari:** **Laporan** → unduh CSV. **Audit → Periksa keutuhan** → simpan hash terakhir di luar sistem.
+> **Setiap akhir hari:** **Laporan** → unduh CSV. **Audit → Periksa keutuhan** → cetak atau catat **kode penutup**.
+>
+> **Jalan putus atau harus memutar?** **Alokasi → Kondisi jalan**, lalu **Hitung ulang**.
 
 ## Ringkasan
 
@@ -67,14 +69,14 @@ Kolom **Prioritas** menunjukkan skor 5 sampai 100 dan rinciannya:
 | kurang  | 0 – 40    | Seberapa jauh ketahanan stok posko di bawah 3 hari. Stok kosong mendapat 40. Barang tanpa angka kebutuhan harian mendapat 20 |
 | rentan  | 0 – 20    | Porsi kelompok rentan dari jumlah pengungsi posko                                                                            |
 
-Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu, dihitung dengan jarak garis lurus.
+Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu. Jaraknya garis lurus, kecuali Anda mencatat jarak tempuh nyata di **Kondisi jalan**. Kolom **Dari** menulis mana yang dipakai. Gudang yang jalannya ditandai putus tidak dipakai untuk posko itu, dan bagiannya diambil dari gudang lain yang masih terjangkau.
 
 Di bawah tabel, sistem menulis barang apa yang **masih kurang** karena stok semua gudang tidak cukup. Itu tanda untuk mencari bantuan tambahan.
 
 ### Menyetujui
 
 1. Tekan **Hitung ulang** supaya usulan memakai data terbaru. Usulan tidak berubah sendiri selama Anda menimbang.
-2. Periksa setiap baris. Ubah **Jumlah** kalau Anda tahu keadaan yang tidak terbaca data, misalnya jalan ke posko tertentu terputus atau posko lain sudah mendapat bantuan langsung dari donatur.
+2. Periksa setiap baris. Ubah **Jumlah** kalau Anda tahu keadaan yang tidak terbaca data, misalnya posko lain sudah mendapat bantuan langsung dari donatur. Kalau jalannya putus, tandai di **Kondisi jalan** daripada mengubah angka satu per satu.
 3. Isi **0** untuk melewati baris.
 4. Tekan **Setujui dan kunci stok**. Usulan yang panjang disetujui bertahap, 500 baris sekali kirim, dan tombolnya menunjukkan kemajuannya. Kalau satu tahap gagal, tahap sebelumnya tetap tersimpan dan pesannya menyebut berapa baris yang sudah disetujui. Tekan **Hitung ulang**, lalu setujui sisanya.
 
@@ -87,6 +89,19 @@ Setelah disetujui:
 Kalau muncul pesan **"Muat ulang usulan"**, berarti datanya berubah sejak usulan dihitung (misalnya permintaan dibatalkan atau koordinator lain baru menyetujui). Tekan **Hitung ulang** dan periksa lagi.
 
 Bobot prioritas adalah titik awal yang masuk akal, belum divalidasi ahli kebencanaan. Keputusan akhir tetap di tangan Anda.
+
+### Kondisi jalan
+
+Di bawah usulan ada bagian **Kondisi jalan**. Tandai rute dari gudang ke posko yang berubah:
+
+1. Pilih **Dari gudang** dan **Ke posko**.
+2. Pilih kondisinya:
+   - **Putus, tidak bisa dilewati:** usulan tidak akan mengambil dari gudang itu untuk posko itu.
+   - **Bisa dilewati, tetapi jaraknya berbeda:** isi **Jarak tempuh** dalam km, misalnya karena harus memutar. Jarak ini menggantikan garis lurus saat memilih gudang terdekat.
+3. Isi **Catatan** dengan penyebab dan sumber kabarnya, misalnya "jembatan Batang Anai putus, sumber BPBD 14.00".
+4. Tekan **Simpan kondisi jalan**, lalu **Hitung ulang** usulan.
+
+Tekan **Sudah normal** saat jalan bisa dilewati lagi. Setiap perubahan tercatat di jejak audit. Kalau usulan lama disetujui setelah jalannya ditandai putus, sistem menolaknya dan meminta Anda menghitung ulang.
 
 ## Permintaan
 
@@ -183,6 +198,7 @@ Untuk menutup lokasi (posko dibubarkan, gudang dikosongkan), hapus centang **Lok
    - **Satuan**, misalnya kg, liter, lembar, paket. Semua jumlah barang ini dihitung dalam satuan ini.
    - **Kebutuhan per orang per hari**, dalam satuan tadi. Isi untuk kebutuhan harian seperti beras atau air minum, berdasarkan standar yang dipakai lembaga Anda. Kosongkan untuk barang tahan lama seperti tenda atau selimut.
    - **Punya tanggal kedaluwarsa:** centang untuk makanan, minuman, obat, dan barang lain yang punya batas pakai.
+   - **Kode batang kemasan** (tidak wajib): tekan **Pindai untuk menambah kode** dan arahkan kamera ke kemasan, atau ketik angkanya. Satu barang boleh punya beberapa kode, misalnya beras dari dua merek. Setelah terdaftar, petugas gudang dan posko bisa memilih barang ini dengan memindai kemasannya.
 2. Tekan **Tambah barang**.
 
 Tekan **Ubah** di daftar barang untuk mengubahnya. **Satuan** dan **Punya tanggal kedaluwarsa** tidak bisa diubah lagi setelah barang pernah dipakai, karena akan mengacaukan angka yang sudah tercatat. Kalau keliru, buat barang baru.
@@ -193,9 +209,23 @@ Halaman **Audit** mencatat setiap perubahan di sistem: siapa, kapan, apa, dan ri
 
 Setiap catatan mengunci catatan sebelumnya dengan kode hash. Tekan **Periksa keutuhan** untuk memeriksa seluruh rantai:
 
-![Halaman Jejak audit setelah Periksa keutuhan: pesan Utuh dengan hash terakhir, lalu daftar kejadian](gambar/koordinator-audit.png)
+![Halaman Jejak audit setelah Periksa keutuhan: kode penutup untuk dicetak, formulir mencocokkan kode lama, pesan Utuh, lalu daftar kejadian](gambar/koordinator-audit.png)
 
-- **Utuh:** tidak ada catatan yang diubah atau dihapus di tengah. Salin **hash terakhir** yang tampil dan simpan di luar sistem, misalnya di grup pesan tim atau buku catatan, bersama tanggal dan jamnya.
+- **Utuh:** tidak ada catatan yang diubah atau dihapus di tengah. Di atasnya muncul **Kode penutup jejak audit**, misalnya `1234-ab12 cd34 ef56 7890`.
 - **Rantai rusak pada catatan #…:** ada yang mengubah database langsung. Jangan ubah apa pun, beri tahu penanggung jawab server, dan selidiki.
 
-Menyimpan hash terakhir di luar sistem secara berkala penting. Hanya dengan pembanding itu, penghapusan catatan paling akhir atau penulisan ulang seluruh rantai bisa ketahuan.
+### Kode penutup
+
+Pemeriksaan keutuhan tidak bisa menangkap dua hal: catatan paling akhir yang dihapus, atau seluruh rantai yang ditulis ulang oleh orang yang memegang akses database. Untuk itu ada kode penutup.
+
+1. Setiap hari, tekan **Periksa keutuhan**.
+2. Tekan **Cetak kode penutup**, lalu simpan kertasnya bersama arsip. Atau tulis kodenya di buku harian, atau kirim ke pimpinan lewat pesan. Yang penting kodenya disimpan di luar aplikasi dan di luar server.
+3. Kelak, buka **Cocokkan kode penutup lama**, ketik kode dari kertas, lalu tekan **Cocokkan**.
+
+Hasilnya:
+
+- **Cocok:** catatan itu dan semua catatan sebelumnya tidak berubah sejak kodenya dicatat.
+- **Catatan sudah tidak ada:** jejak audit dipotong.
+- **Catatan berbeda:** jejak audit sampai catatan itu ditulis ulang.
+
+Dua hasil terakhir berarti ada yang mengubah database di luar aplikasi. Jangan ubah apa pun, dan beri tahu penanggung jawab server.

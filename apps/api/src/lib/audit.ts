@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AuditVerification } from '@siaga/shared';
+import { type AuditVerification, SEAL_HEX, type SealCheck } from '@siaga/shared';
 import { first, type Queryable, rows, type Tx } from './db.ts';
 
 const GENESIS = '0'.repeat(64);
@@ -88,14 +88,66 @@ export async function verifyAudit(db: Queryable): Promise<AuditVerification> {
     );
     for (const row of batch) {
       if (row.prevHash !== prevHash || hashOf(row) !== row.hash) {
-        return { valid: false, checked, brokenAt: row.id, headHash: null };
+        return { valid: false, checked, brokenAt: row.id, headId: null, headHash: null };
       }
       prevHash = row.hash;
       lastId = row.id;
       checked += 1;
     }
     if (batch.length < BATCH) {
-      return { valid: true, checked, brokenAt: null, headHash: checked > 0 ? prevHash : null };
+      return {
+        valid: true,
+        checked,
+        brokenAt: null,
+        headId: checked > 0 ? lastId : null,
+        headHash: checked > 0 ? prevHash : null,
+      };
     }
   }
+}
+
+/**
+ * Cocokkan kode penutup yang dicatat dulu dengan isi database sekarang. Menangkap yang tidak
+ * terlihat dari rantai saja: catatan akhir yang dipotong, atau seluruh rantai yang ditulis ulang.
+ */
+export async function checkSeal(db: Queryable, seal: string): Promise<SealCheck> {
+  const match = /^#?(\d+)-([0-9a-f]+)$/i.exec(seal.replace(/\s+/g, ''));
+  if (!match) {
+    return {
+      status: 'TIDAK_TERBACA',
+      message: 'Kode penutup tidak terbaca. Bentuknya nomor, strip, lalu 16 huruf dan angka.',
+    };
+  }
+  const id = Number(match[1]);
+  const prefix = (match[2] ?? '').toLowerCase();
+  if (prefix.length !== SEAL_HEX) {
+    return {
+      status: 'TIDAK_TERBACA',
+      message: `Bagian hash kode penutup harus ${SEAL_HEX} huruf dan angka. Periksa salinannya.`,
+    };
+  }
+  const chain = await verifyAudit(db);
+  if (!chain.valid) {
+    return {
+      status: 'RUSAK',
+      message: `Rantai rusak pada catatan #${chain.brokenAt}. Jangan ubah database; segera selidiki.`,
+    };
+  }
+  const row = await first<{ hash: string }>(db, 'SELECT hash FROM audit_log WHERE id = $1', [id]);
+  if (!row) {
+    return {
+      status: 'TIDAK_ADA',
+      message: `Catatan #${id} sudah tidak ada. Catatan terakhir sekarang #${chain.headId ?? 0}: jejak audit dipotong.`,
+    };
+  }
+  if (!row.hash.startsWith(prefix)) {
+    return {
+      status: 'BERBEDA',
+      message: `Catatan #${id} berbeda dari yang dicatat. Jejak audit sampai catatan itu telah ditulis ulang.`,
+    };
+  }
+  return {
+    status: 'COCOK',
+    message: `Cocok. Catatan #${id} dan semua catatan sebelumnya tidak berubah sejak kode ini dicatat.`,
+  };
 }

@@ -16,6 +16,8 @@ const Env = z.object({
   /** Kontak operator untuk layanan push (https: atau mailto:). Bawaannya APP_ORIGIN bila HTTPS. */
   PUSH_CONTACT: z.string().optional(),
   WEB_DIR: z.string().optional(),
+  /** Folder di disk yang sama dengan database, untuk membaca sisa ruangnya. */
+  STORAGE_PATH: z.string().default('/'),
   MIGRATIONS_DIR: z.string().default(fileURLToPath(new URL('../migrations', import.meta.url))),
 });
 
@@ -37,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
       parsed.PUSH_CONTACT ??
       (appOrigin.protocol === 'https:' ? appOrigin.origin : 'mailto:operator@siaga.invalid'),
     webDir: parsed.WEB_DIR,
+    storagePath: parsed.STORAGE_PATH,
     migrationsDir: parsed.MIGRATIONS_DIR,
   };
 }

@@ -10,6 +10,18 @@ const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: '
 export const formatDate = (day: string) => date.format(new Date(day));
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 
+/** Ukuran berkas dalam satuan yang dikenal orang awam: KB, MB, GB. */
+export function formatBytes(bytes: number) {
+  const units = ['byte', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${number.format(value)} ${units[unit]}`;
+}
+
 export type Tone = 'good' | 'warning' | 'critical' | 'info' | 'muted';
 
 export const REQUEST_STATUS: Record<AidRequest['status'], [string, Tone]> = {
