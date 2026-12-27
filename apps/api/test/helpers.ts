@@ -7,7 +7,8 @@ import { DEMO_PASSWORD, seedDemo } from '../src/seed.ts';
 const TEST_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://siaga:siaga@localhost:5432/siaga_test';
 
-export async function startTestApp() {
+/** `env`: pengaturan tambahan, misalnya alamat layanan peta tiruan. */
+export async function startTestApp(env: Record<string, string> = {}) {
   // Pengaman: tes menghapus seluruh isi skema.
   if (!new URL(TEST_URL).pathname.endsWith('_test')) {
     throw new Error('Nama database tes harus berakhiran _test');
@@ -15,6 +16,7 @@ export async function startTestApp() {
   const config = loadConfig({
     DATABASE_URL: TEST_URL,
     LOG_LEVEL: 'silent',
+    ...env,
   });
   const pool = createPool(config.databaseUrl, config.timezone);
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');

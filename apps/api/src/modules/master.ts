@@ -285,7 +285,7 @@ export function masterRoutes(app: App, { pool }: Context) {
     () =>
       rows<UserAccount>(
         pool,
-        `SELECT u.id, u.username, u.name, u.role, u.active,
+        `SELECT u.id, u.username, u.name, u.role, u.active, u.phone,
                 u.must_change_password AS "mustChangePassword", u.location_id AS "locationId",
                 l.name AS "locationName"
          FROM users u LEFT JOIN locations l ON l.id = u.location_id ORDER BY u.username`,
@@ -315,9 +315,9 @@ export function masterRoutes(app: App, { pool }: Context) {
         }
         const id = await insertId(
           tx,
-          `INSERT INTO users (username, name, role, location_id, password_hash, must_change_password)
-           VALUES ($1, $2, $3, $4, $5, true) RETURNING id`,
-          [account.username, account.name, account.role, account.locationId, hash],
+          `INSERT INTO users (username, name, role, location_id, password_hash, must_change_password, phone)
+           VALUES ($1, $2, $3, $4, $5, true, $6) RETURNING id`,
+          [account.username, account.name, account.role, account.locationId, hash, account.phone],
         );
         await appendAudit(tx, {
           actorId: user.id,

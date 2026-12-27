@@ -95,6 +95,8 @@ Kalau banyak kabar sejenis datang bersamaan, HP tidak dibanjiri: kabar pertama l
 
 Aktifkan di setiap HP yang Anda pakai. Di iPhone, pasang aplikasi di layar utama dulu, lalu buka dari sana, karena Safari baru menyediakan notifikasi untuk aplikasi yang dipasang. Notifikasi butuh sinyal. Kabar yang belum sampai tetap dikirim begitu HP tersambung, selama tidak lewat sehari.
 
+Kalau server memakai kabar WhatsApp atau SMS, di **Akun** muncul bagian **Kabar lewat WhatsApp** atau **Kabar lewat SMS**. Isi nomor HP Anda di sana. Kabar penting dikirim ke nomor itu hanya selama HP Anda belum menerima notifikasi aplikasi, misalnya HP lama atau iPhone yang belum memasang aplikasinya.
+
 Saat Anda menekan **Keluar**, HP itu otomatis berhenti menerima notifikasi untuk akun Anda. Begitu juga saat admin mereset kata sandi atau menonaktifkan akun Anda.
 
 ### Bagian layar

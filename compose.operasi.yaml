@@ -1,0 +1,42 @@
+# Satu operasi di belakang gerbang bersama (compose.gerbang.yaml), di atas compose.yaml.
+# Jangan dijalankan langsung: scripts/operasi.sh mengisi nama proyek dan berkas .env operasinya.
+services:
+  app:
+    # Hanya bisa dijangkau lewat gerbang.
+    ports: !reset []
+    environment:
+      APP_ORIGIN: https://${DOMAIN:?Isi DOMAIN di .env operasi}
+      # Hanya gerbang yang dipercaya menyampaikan alamat asli petugas.
+      TRUSTED_PROXIES: 172.31.0.10
+    networks:
+      - default
+      - gerbang
+
+  backup:
+    image: postgres:16-alpine
+    depends_on:
+      db: { condition: service_healthy }
+    entrypoint: ["sh", "/cadangan-otomatis.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: siaga
+      PGDATABASE: siaga
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-6}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./deploy/cadangan-otomatis.sh:/cadangan-otomatis.sh:ro
+      - ${BACKUP_DIR:?Isi BACKUP_DIR di .env operasi}:/cadangan
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - find /cadangan -name 'siaga-*.dump' -mmin -$$(($${BACKUP_EVERY_HOURS} * 60 + 60)) | grep -q .
+      interval: 5m
+      start_period: 2m
+      start_interval: 10s
+    restart: unless-stopped
+
+networks:
+  gerbang:
+    external: true
+    name: siaga-gerbang

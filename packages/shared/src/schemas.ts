@@ -51,24 +51,58 @@ export const User = z.object({
   mustChangePassword: z.boolean(),
 });
 
+/**
+ * Nomor HP dalam bentuk internasional tanpa plus. 0812… dan +62812… menjadi 62812…; spasi, strip,
+ * dan titik dibuang. Kosong menjadi null.
+ */
+export function normalizePhone(value: string): string | null {
+  const digits = value.replace(/[\s().-]/g, '').replace(/^\+/, '');
+  if (digits === '') return null;
+  return digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+}
+const phone = z
+  .string()
+  .max(30)
+  .transform(normalizePhone)
+  .pipe(
+    z
+      .string()
+      .regex(/^[1-9][0-9]{7,14}$/, 'Nomor HP tidak valid. Contoh: 0812 3456 7890')
+      .nullable(),
+  )
+  .nullable()
+  .default(null);
+
+const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._-]{3,50}$/, 'Gunakan 3–50 huruf kecil, angka, titik, atau strip');
+
 export const CreateUserInput = z
   .object({
-    username: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z0-9._-]{3,50}$/, 'Gunakan 3–50 huruf kecil, angka, titik, atau strip'),
+    username,
     name: text(100),
     password: z.string().min(10, 'Minimal 10 karakter').max(200),
     role: z.enum(ROLES),
     locationId: id.nullable(),
+    /** Untuk kabar lewat WhatsApp atau SMS bila HP-nya belum menerima notifikasi aplikasi. */
+    phone,
   })
   .refine((u) => (u.role === 'GUDANG' || u.role === 'POSKO') === (u.locationId !== null), {
     message: 'Petugas gudang dan posko wajib punya lokasi; peran lain tidak',
     path: ['locationId'],
   });
 
-export const UserAccount = User.extend({ active: z.boolean() });
+export const UserAccount = User.extend({ active: z.boolean(), phone: z.string().nullable() });
+export const SetPhoneInput = z.object({ phone });
+/** Saluran kabar cadangan yang aktif di server ini; null bila tidak ada. */
+export const MessagingStatus = z.object({
+  channel: z.enum(['WHATSAPP', 'SMS']).nullable(),
+  /** Nomor milik pengguna yang bertanya. */
+  phone: z.string().nullable(),
+});
+export type MessagingStatus = z.infer<typeof MessagingStatus>;
 export const ResetPasswordInput = z.object({
   password: z.string().min(10, 'Minimal 10 karakter').max(200),
 });
@@ -233,6 +267,8 @@ export const PlanLineSchema = z.object({
 export const Plan = z.object({
   lines: z.array(PlanLineSchema),
   unmet: z.array(z.object({ itemId: id, quantity })),
+  /** PETA: jarak lewat jalan dari peta; GARIS_LURUS: tanpa peta; PETA_GAGAL: peta tidak terjangkau. */
+  routing: z.enum(['PETA', 'GARIS_LURUS', 'PETA_GAGAL']),
 });
 
 const routeFields = {
@@ -382,6 +418,48 @@ export const StorageStatus = z.object({
   daysLeft: z.number().nullable(),
   level: z.enum(['AMAN', 'PERHATIAN', 'GENTING']),
 });
+
+/** Impor data induk dan stok awal dari CSV. Baris dibaca di browser, diperiksa di server. */
+export const IMPORT_KINDS = ['lokasi', 'barang', 'stok', 'pengguna'] as const;
+export type ImportKind = (typeof IMPORT_KINDS)[number];
+/** Baris terbanyak per impor; pengguna lebih sedikit karena setiap kata sandi di-hash lambat. */
+export const IMPORT_MAX_ROWS = 2000;
+export const IMPORT_MAX_USERS = 500;
+
+export const ImportLocationRow = CreateLocationInput;
+export const ImportItemRow = CreateItemInput;
+export const ImportStockRow = z.object({
+  /** Nama lokasi persis seperti di Data induk. */
+  location: text(100),
+  sku: itemFields.sku,
+  quantity,
+  expiresOn: expiresOn.default(null),
+  source: text(150),
+});
+export const ImportUserRow = z.object({
+  username,
+  name: text(100),
+  role: z.enum(ROLES),
+  /** Nama lokasi untuk petugas gudang dan posko; kosong untuk peran lain. */
+  location: z.string().trim().max(100).nullable().default(null),
+  phone,
+});
+
+export const ImportInput = z.object({
+  /** true: hanya periksa dan laporkan kesalahan, tidak menyimpan apa pun. */
+  check: z.boolean().default(false),
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(IMPORT_MAX_ROWS),
+});
+export const ImportKindParams = z.object({ kind: z.enum(IMPORT_KINDS) });
+export const ImportResult = z.object({
+  saved: z.boolean(),
+  count: z.number().int(),
+  /** `row` dihitung seperti di Excel: baris 1 adalah judul kolom. */
+  errors: z.array(z.object({ row: z.number().int(), message: z.string() })),
+  /** Hanya untuk impor pengguna: kata sandi awal, ditampilkan sekali dan tidak disimpan. */
+  passwords: z.array(z.object({ username: z.string(), password: z.string() })).optional(),
+});
+export type ImportResult = z.infer<typeof ImportResult>;
 
 export const Created = z.object({ id });
 export const Ok = z.object({ ok: z.literal(true) });

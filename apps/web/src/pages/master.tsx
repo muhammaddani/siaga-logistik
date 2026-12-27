@@ -8,6 +8,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { formatNumber } from '../components/format.ts';
+import { Importer } from '../components/importer.tsx';
 import { ScanButton } from '../components/scanner.tsx';
 import {
   Badge,
@@ -36,6 +37,7 @@ export function MasterPage() {
   const me = useMe();
   return (
     <Page title="Data induk">
+      <Importer />
       <div className="cards">
         <LocationForm />
         <ItemForm />
@@ -382,6 +384,7 @@ function UserForm() {
             password: String(form.get('password')),
             role,
             locationId: field ? integer(form, 'locationId') : null,
+            phone: text(form, 'phone') || null,
           },
         })}
       >
@@ -411,6 +414,9 @@ function UserForm() {
               </option>
             ))}
           </select>
+        </Field>
+        <Field label="Nomor HP" hint="Tidak wajib. Untuk kabar WhatsApp atau SMS">
+          <input name="phone" type="tel" inputMode="tel" autoComplete="off" maxLength={30} />
         </Field>
         {field && (
           <Field label="Lokasi tugas">
@@ -459,7 +465,10 @@ function Users() {
               <tr key={u.id}>
                 <th scope="row">
                   {u.name}
-                  <small>{u.username}</small>
+                  <small>
+                    {u.username}
+                    {u.phone && ` · ${u.phone}`}
+                  </small>
                 </th>
                 <td>{ROLE_LABEL[u.role]}</td>
                 <td>{u.locationName ?? '–'}</td>
@@ -486,6 +495,29 @@ function Users() {
                                 minLength={10}
                                 required
                                 autoComplete="new-password"
+                              />
+                            </Field>
+                          </CommandForm>
+                        )}
+                      </EditButton>
+                      <EditButton label="Nomor HP" title={`Nomor HP ${u.name}`}>
+                        {(close) => (
+                          <CommandForm
+                            submit="Simpan nomor"
+                            success="Nomor HP tersimpan."
+                            onDone={close}
+                            build={(form) => ({
+                              path: `/users/${u.id}/phone`,
+                              body: { phone: text(form, 'phone') || null },
+                            })}
+                          >
+                            <Field label="Nomor HP" hint="Kosongkan untuk menghapus">
+                              <input
+                                name="phone"
+                                type="tel"
+                                inputMode="tel"
+                                maxLength={30}
+                                defaultValue={u.phone ?? ''}
                               />
                             </Field>
                           </CommandForm>

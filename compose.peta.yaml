@@ -1,0 +1,26 @@
+# Jarak lewat jalan dari peta OpenStreetMap, di atas compose.yaml (dan compose.prod.yaml atau
+# compose.operasi.yaml). Siapkan petanya sekali dengan scripts/siapkan-peta.sh, lalu tambahkan
+# berkas ini ke COMPOSE_FILE. Lihat docs/panduan/pemasangan.md, bagian jarak lewat jalan.
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "200", "/data/peta.osrm"]
+    volumes:
+      - ${PETA_DIR:-./peta}:/data:ro
+    healthcheck:
+      # Rute pendek di titik mana pun: menjawab berarti peta sudah termuat.
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- 'http://127.0.0.1:5000/nearest/v1/driving/0,0' >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      start_period: 2m
+      start_interval: 5s
+    restart: unless-stopped
+
+  app:
+    depends_on:
+      osrm: { condition: service_started }
+    environment:
+      ROUTING_URL: http://osrm:5000

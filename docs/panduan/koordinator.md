@@ -69,7 +69,7 @@ Kolom **Prioritas** menunjukkan skor 5 sampai 100 dan rinciannya:
 | kurang  | 0 – 40    | Seberapa jauh ketahanan stok posko di bawah 3 hari. Stok kosong mendapat 40. Barang tanpa angka kebutuhan harian mendapat 20 |
 | rentan  | 0 – 20    | Porsi kelompok rentan dari jumlah pengungsi posko                                                                            |
 
-Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu. Jaraknya garis lurus, kecuali Anda mencatat jarak tempuh nyata di **Kondisi jalan**. Kolom **Dari** menulis mana yang dipakai. Gudang yang jalannya ditandai putus tidak dipakai untuk posko itu, dan bagiannya diambil dari gudang lain yang masih terjangkau.
+Kalau stok gudang tidak cukup untuk semua, stok dibagi sebanding dengan sisa kebutuhan dikali skor prioritas. Posko yang paling mendesak mendapat bagian lebih besar, tetapi posko lain tidak dikosongkan sama sekali. Barang diambil dari gudang terdekat lebih dulu. Kalau server memakai peta jalan, jaraknya jarak lewat jalan dari peta; tanpa peta, garis lurus. Jarak tempuh yang Anda catat di **Kondisi jalan** selalu menang atas keduanya. Kalau peta sedang tidak terjangkau, muncul peringatan dan jarak yang belum pernah dihitung memakai garis lurus. Kolom **Dari** menulis mana yang dipakai. Gudang yang jalannya ditandai putus tidak dipakai untuk posko itu, dan bagiannya diambil dari gudang lain yang masih terjangkau.
 
 Di bawah tabel, sistem menulis barang apa yang **masih kurang** karena stok semua gudang tidak cukup. Itu tanda untuk mencari bantuan tambahan.
 
@@ -173,6 +173,19 @@ Pergantian hari mengikuti zona waktu yang diatur saat pemasangan (WIB, WITA, ata
 Halaman **Data induk** dipakai untuk mengelola lokasi dan barang.
 
 ![Daftar lokasi dengan jenis, jumlah pengungsi, status Aktif, dan tombol Ubah](gambar/koordinator-data-induk.png)
+
+### Impor dari Excel
+
+Untuk banyak data sekaligus, misalnya di hari pertama operasi:
+
+1. Di **Data induk**, bagian **Impor dari Excel**, pilih **Jenis data**. Urutannya: lokasi, barang, stok awal, lalu pengguna (pengguna hanya untuk admin).
+2. Tekan **Unduh berkas contoh**, buka di Excel atau Google Sheets, lalu isi satu baris untuk setiap data. Buka **Kolom yang dibutuhkan** untuk penjelasan setiap kolom. Urutan kolom bebas; judulnya yang harus sama.
+3. Simpan sebagai CSV. Di Excel: **File → Save As → CSV UTF-8**. Di Google Sheets: **File → Download → CSV**.
+4. Pilih berkasnya di **Berkas CSV**. Semua baris langsung diperiksa.
+5. Kalau semua benar, muncul pratinjau dan tombol **Simpan … baris**. Tekan untuk menyimpan semuanya sekaligus.
+6. Kalau ada yang salah, tidak ada yang disimpan dan setiap kesalahan disebut nomor barisnya, sama seperti nomor baris di Excel. Perbaiki di Excel, simpan lagi, lalu pilih ulang berkasnya.
+
+Angka boleh ditulis gaya Indonesia (`1.000`, `-0,9471`) maupun gaya Inggris (`1000`, `-0.9471`). Tanggal boleh `31/12/2027` atau `2027-12-31`. Kolom `kedaluwarsa` diisi `ya` atau `tidak`. Stok awal yang diimpor tercatat sebagai bantuan masuk dengan catatan "impor".
 
 ### Menambah lokasi
 

@@ -120,6 +120,11 @@ export function AllocationPage() {
             </table>
           </Scroll>
         )}
+        {plan?.routing === 'PETA_GAGAL' && (
+          <p className="outcome warning" role="status">
+            Layanan peta tidak terjangkau. Jarak yang belum pernah dihitung memakai garis lurus.
+          </p>
+        )}
         {plan && plan.unmet.length > 0 && (
           <p className="outcome warning">
             Stok gudang tidak cukup. Masih kurang:{' '}

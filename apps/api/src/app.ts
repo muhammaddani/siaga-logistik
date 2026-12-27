@@ -21,6 +21,7 @@ import { AppError, forbidden, tooMany } from './lib/errors.ts';
 import { allocationRoutes } from './modules/allocation.ts';
 import { auditRoutes } from './modules/audit.ts';
 import { authRoutes } from './modules/auth.ts';
+import { importRoutes } from './modules/import.ts';
 import { masterRoutes } from './modules/master.ts';
 import { photoRoutes } from './modules/photos.ts';
 import { pushRoutes } from './modules/push.ts';
@@ -113,7 +114,7 @@ export async function buildApp(config: Config, pool: Pool) {
   await app.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'Siaga Logistik API', version: '0.6.0' },
+      info: { title: 'Siaga Logistik API', version: '0.7.0' },
     },
     transform: jsonSchemaTransform,
   });
@@ -142,6 +143,7 @@ export async function buildApp(config: Config, pool: Pool) {
       const context = { pool, config };
       authRoutes(api, context);
       masterRoutes(api, context);
+      importRoutes(api, context);
       stockRoutes(api, context);
       requestRoutes(api, context);
       allocationRoutes(api, context);

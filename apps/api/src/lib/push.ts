@@ -2,6 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import * as webPush from 'web-push';
 import type { Config } from '../config.ts';
 import { first, type Pool, type Queryable, rows } from './db.ts';
+import { createMessenger, MessageError, type Messenger } from './messaging.ts';
 
 /** Saluran pg NOTIFY: dikirim saat transaksi tersimpan, sehingga pekerja langsung bangun. */
 const CHANNEL = 'siaga_notifikasi';
@@ -124,7 +125,8 @@ export async function notifyGrouped(
        WHERE u.active AND u.id <> $1
          AND CASE WHEN $9::int IS NULL THEN u.role IN ('ADMIN', 'KOORDINATOR')
                   ELSE u.location_id = $9 END
-         AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)
+         -- Punya HP yang menerima notifikasi, atau nomor untuk WhatsApp/SMS.
+         AND (u.phone IS NOT NULL OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id))
      ), merged AS (
        UPDATE notifications n
        SET merged = n.merged + cardinality($2::text[]), labels = n.labels || $2::text[]
@@ -239,9 +241,10 @@ async function inParallel<T>(items: T[], limit: number, work: (item: T) => Promi
  */
 export async function deliverPending(
   pool: Pool,
-  config: Pick<Config, 'pushContact'>,
+  config: Pick<Config, 'pushContact' | 'appOrigin'>,
   send: Send,
   log?: FastifyBaseLogger,
+  message?: Messenger,
 ): Promise<number> {
   const keys = await vapidKeys(pool);
   const due = await rows<Due>(
@@ -272,6 +275,18 @@ export async function deliverPending(
   );
   const byUser = new Map<number, Device[]>();
   for (const d of devices) byUser.set(d.userId, [...(byUser.get(d.userId) ?? []), d]);
+  // Pengguna tanpa HP yang menerima notifikasi mendapat kabar lewat WhatsApp/SMS bila diatur.
+  const phones = new Map(
+    message
+      ? (
+          await rows<{ id: number; phone: string }>(
+            pool,
+            'SELECT id, phone FROM users WHERE id = ANY($1) AND phone IS NOT NULL AND active',
+            [[...new Set(due.filter((n) => !byUser.has(n.userId)).map((n) => n.userId))]],
+          )
+        ).map((u) => [u.id, u.phone])
+      : [],
+  );
 
   const retry = new Map<string, number[]>(); // notifikasi -> perangkat yang perlu dicoba lagi
   const gone = new Set<number>();
@@ -280,6 +295,21 @@ export async function deliverPending(
       .filter((d) => note.pendingDevices === null || note.pendingDevices.includes(d.id))
       .map((device) => ({ note, device })),
   );
+  const texts = due.flatMap((note) => {
+    const phone = byUser.has(note.userId) ? undefined : phones.get(note.userId);
+    return phone ? [{ note, phone }] : [];
+  });
+  await inParallel(texts, CONCURRENCY, async ({ note, phone }) => {
+    try {
+      await message?.(phone, { ...composed(note), link: `${config.appOrigin}${note.url}` });
+    } catch (error) {
+      const status = error instanceof MessageError ? error.status : 0;
+      // Nomor salah atau ditolak penyedia (4xx) tidak akan berhasil dicoba ulang.
+      if (status === 0 || status === 429 || status >= 500) retry.set(note.id, []);
+      log?.warn({ status, notification: note.id }, 'Kabar WhatsApp/SMS gagal dikirim');
+    }
+  });
+
   await inParallel(tasks, CONCURRENCY, async ({ note, device }) => {
     // count: berapa kejadian yang diwakili notifikasi ini (lebih dari 1 bila digabung).
     const payload = JSON.stringify({
@@ -346,6 +376,8 @@ export async function startPushWorker(
     log.info('Pengiriman notifikasi dimatikan (PUSH_DELIVERY=off)');
     return async () => {};
   }
+  const message = createMessenger(config.messaging);
+  if (message) log.info(`Kabar cadangan lewat ${config.messaging.channel} aktif`);
   let running = false;
   let again = false;
   let wake: ReturnType<typeof setTimeout> | undefined;
@@ -360,7 +392,7 @@ export async function startPushWorker(
         again = false;
         // Terus ambil selama masih ada yang waktunya; yang dicoba ulang menunggu jadwalnya.
         let claimed = 1;
-        while (claimed > 0) claimed = await deliverPending(pool, config, send, log);
+        while (claimed > 0) claimed = await deliverPending(pool, config, send, log, message);
       } while (again);
       // Bangun tepat saat ringkasan yang ditahan atau coba ulang berikutnya jatuh tempo.
       const next = await first<{ ms: number | null }>(

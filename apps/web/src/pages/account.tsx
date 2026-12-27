@@ -1,6 +1,7 @@
-import { useMutation } from '@tanstack/react-query';
+import type { MessagingStatus } from '@siaga/shared';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { PushSettings } from '../components/push.tsx';
-import { CommandForm, Field, Page } from '../components/ui.tsx';
+import { CommandForm, Field, Page, text } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { disablePush } from '../lib/push.ts';
 import { forgetSession, useMe, useOutbox } from '../lib/store.ts';
@@ -52,6 +53,7 @@ export function AccountPage() {
           </CommandForm>
         </section>
         <PushSettings />
+        <PhoneSettings />
         <section className="card stack">
           <h2>Keluar</h2>
           <p>Data tersimpan dihapus dari perangkat ini. Perlu sinyal untuk keluar.</p>
@@ -72,5 +74,42 @@ export function AccountPage() {
         </section>
       </div>
     </Page>
+  );
+}
+
+const CHANNEL = { WHATSAPP: 'WhatsApp', SMS: 'SMS' } as const;
+
+/** Nomor untuk kabar cadangan. Hanya tampil bila server ini memang mengirim WhatsApp atau SMS. */
+function PhoneSettings() {
+  const { data } = useQuery({
+    queryKey: ['phone'],
+    queryFn: () => api<MessagingStatus>('/push/phone'),
+  });
+  if (!data?.channel) return null;
+  const channel = CHANNEL[data.channel];
+  return (
+    <section className="card">
+      <h2>Kabar lewat {channel}</h2>
+      <p>
+        Bila HP ini belum menerima notifikasi aplikasi, kabar penting dikirim lewat {channel} ke
+        nomor berikut. Kabar sejenis digabung agar tidak membanjiri.
+      </p>
+      <CommandForm
+        submit="Simpan nomor"
+        success="Nomor tersimpan."
+        build={(form) => ({ path: '/push/phone', body: { phone: text(form, 'phone') || null } })}
+      >
+        <Field label="Nomor HP" hint="Contoh: 0812 3456 7890. Kosongkan untuk berhenti.">
+          <input
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={30}
+            defaultValue={data.phone ?? ''}
+          />
+        </Field>
+      </CommandForm>
+    </section>
   );
 }

@@ -161,7 +161,10 @@ describe('siapa diberi tahu', () => {
 });
 
 describe('pengiriman ke HP', () => {
-  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  const config = {
+    pushContact: 'https://siaga.contoh.or.id',
+    appOrigin: 'https://siaga.contoh.or.id',
+  };
 
   it('mengirim isi yang terenkripsi pustaka ke setiap perangkat, lalu menghapus antrean', async () => {
     await koordinator.post('/push/subscriptions', device('koordinator-2'));
@@ -309,7 +312,7 @@ describe('permintaan ke layanan push', () => {
     let request: ReturnType<typeof generateRequestDetails> | undefined;
     await deliverPending(
       t.pool,
-      { pushContact: 'https://siaga.contoh.or.id' },
+      { pushContact: 'https://siaga.contoh.or.id', appOrigin: 'https://siaga.contoh.or.id' },
       async (s, payload, options) => {
         request = generateRequestDetails(s, payload, options);
       },
@@ -329,7 +332,10 @@ describe('permintaan ke layanan push', () => {
 });
 
 describe('penggabungan kabar untuk pusat', () => {
-  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  const config = {
+    pushContact: 'https://siaga.contoh.or.id',
+    appOrigin: 'https://siaga.contoh.or.id',
+  };
   let anggrek: Client;
   let anggrekId: number;
   const kritis = async () =>
@@ -416,7 +422,10 @@ describe('penggabungan kabar untuk pusat', () => {
 });
 
 describe('penggabungan kabar untuk gudang', () => {
-  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  const config = {
+    pushContact: 'https://siaga.contoh.or.id',
+    appOrigin: 'https://siaga.contoh.or.id',
+  };
   let anggrek: Client;
   let anggrekId: number;
   let padangId: number;
@@ -508,7 +517,10 @@ describe('penggabungan kabar untuk gudang', () => {
 });
 
 describe('penggabungan kabar untuk posko', () => {
-  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  const config = {
+    pushContact: 'https://siaga.contoh.or.id',
+    appOrigin: 'https://siaga.contoh.or.id',
+  };
   let anggrek: Client;
   /** Setujui `count` kiriman dari Gudang Padang ke Posko Anggrek, lalu berangkatkan semuanya. */
   const dispatch = async (count: number) => {

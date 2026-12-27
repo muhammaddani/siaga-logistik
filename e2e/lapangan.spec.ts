@@ -52,3 +52,39 @@ test('koordinator menandai jalan putus, dan admin mencocokkan kode penutup audit
   await admin.getByRole('button', { name: 'Cocokkan' }).click();
   await expect(admin.getByText(/^Cocok\./)).toBeVisible();
 });
+
+test('koordinator mengimpor lokasi dari CSV Excel, setelah memperbaiki baris yang salah', async ({
+  browser,
+}) => {
+  const koordinator = await signIn(browser, 'koordinator');
+  await open(koordinator, 'Data induk');
+  const card = koordinator.locator('section', {
+    has: koordinator.getByRole('heading', { name: 'Impor dari Excel' }),
+  });
+  const header = 'jenis;nama;alamat;lintang;bujur;pengungsi;rentan';
+  const file = (rows: string[]) => ({
+    name: 'lokasi.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`﻿${[header, ...rows].join('\r\n')}\r\n`),
+  });
+
+  await card
+    .getByLabel('Berkas CSV')
+    .setInputFiles(
+      file([
+        'POSKO;Posko Impor E2E;Jl. Uji;-0,95;100,35;1.200;300',
+        'POSKO;Posko Contoh Melati;Jl. X;-0,9;100,4;10;1',
+      ]),
+    );
+  await expect(card.getByRole('alert')).toContainText(
+    'Baris 3: Lokasi Posko Contoh Melati sudah ada',
+  );
+
+  await card
+    .getByLabel('Berkas CSV')
+    .setInputFiles(file(['POSKO;Posko Impor E2E;Jl. Uji;-0,95;100,35;1.200;300']));
+  await expect(card.getByText('1 baris dari lokasi.csv siap disimpan')).toBeVisible();
+  await card.getByRole('button', { name: 'Simpan 1 baris' }).click();
+  await expect(card.getByText('1 baris tersimpan')).toBeVisible();
+  await expect(koordinator.getByRole('row', { name: /Posko Impor E2E/ }).first()).toBeVisible();
+});

@@ -75,3 +75,32 @@ jobs:
       - run: node scripts/uji-server.mjs localhost
       - if: failure()
         run: docker compose logs
+
+  operasi:
+    # Beberapa operasi di satu server (scripts/operasi.sh): gerbang bersama, data terpisah.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Mesin GitHub memakai 127.0.0.2:443 untuk proxy keluar; gerbang cukup di 127.0.0.1.
+      GERBANG_IP: 127.0.0.1
+      ADMIN_PASSWORD: admin-operasi-b-uji
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Buat dua operasi
+        run: |
+          scripts/operasi.sh tambah uji-a a.localhost
+          scripts/operasi.sh tambah uji-b b.localhost
+          scripts/operasi.sh jalankan uji-a docker compose exec -T app node dist/cli.js seed-demo
+          scripts/operasi.sh admin uji-b admin.b "Admin Operasi B"
+          scripts/operasi.sh daftar
+      - name: Uji beberapa operasi
+        run: node scripts/uji-operasi.mjs uji-a a.localhost uji-b b.localhost
+      - if: failure()
+        run: |
+          docker compose -p siaga-gerbang -f compose.gerbang.yaml logs
+          scripts/operasi.sh jalankan uji-a docker compose logs
+          scripts/operasi.sh jalankan uji-b docker compose logs

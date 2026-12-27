@@ -1,19 +1,95 @@
 import {
+  IdParams,
+  MessagingStatus,
   Ok,
   PushEndpointInput,
   PushKey,
   PushSubscriptionInput,
   PushTestResult,
+  SetPhoneInput,
 } from '@siaga/shared';
+import { appendAudit } from '../lib/audit.ts';
 import { allow, currentUser } from '../lib/auth.ts';
-import { conflict, invalid } from '../lib/errors.ts';
+import { runCommand } from '../lib/command.ts';
+import { first, type Tx } from '../lib/db.ts';
+import { conflict, invalid, notFound } from '../lib/errors.ts';
 import { isPushEndpoint, notifySelf, vapidKeys } from '../lib/push.ts';
 import type { App, Context } from './types.ts';
 
 /** Perangkat terbanyak per pengguna. Yang paling lama didaftarkan dilepas lebih dulu. */
 const MAX_DEVICES = 10;
 
-export function pushRoutes(app: App, { pool }: Context) {
+async function setPhone(tx: Tx, actorId: number, userId: number, phone: string | null) {
+  const before = await first<{ phone: string | null }>(
+    tx,
+    'UPDATE users u SET phone = $2 FROM users old WHERE u.id = $1 AND old.id = u.id RETURNING old.phone',
+    [userId, phone],
+  );
+  if (!before) throw notFound('Pengguna');
+  await appendAudit(tx, {
+    actorId,
+    action: 'UBAH_NOMOR_HP',
+    entity: 'pengguna',
+    entityId: userId,
+    detail: { before: before.phone, after: phone },
+  });
+  return { ok: true as const };
+}
+
+export function pushRoutes(app: App, { pool, config }: Context) {
+  app.get(
+    '/push/phone',
+    {
+      schema: {
+        tags: ['Notifikasi'],
+        summary: 'Nomor HP sendiri dan saluran WhatsApp/SMS yang aktif di server',
+        response: { 200: MessagingStatus },
+      },
+      preHandler: allow(pool),
+    },
+    async (request) => {
+      const row = await first<{ phone: string | null }>(
+        pool,
+        'SELECT phone FROM users WHERE id = $1',
+        [currentUser(request).id],
+      );
+      return { channel: config.messaging.channel, phone: row?.phone ?? null };
+    },
+  );
+
+  app.post(
+    '/push/phone',
+    {
+      schema: {
+        tags: ['Notifikasi'],
+        summary: 'Ubah nomor HP sendiri untuk kabar WhatsApp/SMS',
+        body: SetPhoneInput,
+        response: { 200: Ok },
+      },
+      preHandler: allow(pool),
+    },
+    (request) =>
+      runCommand(pool, request, (tx, user) => setPhone(tx, user.id, user.id, request.body.phone)),
+  );
+
+  app.post(
+    '/users/:id/phone',
+    {
+      schema: {
+        tags: ['Data induk'],
+        summary: 'Ubah nomor HP pengguna lain',
+        params: IdParams,
+        body: SetPhoneInput,
+        response: { 200: Ok },
+      },
+      preHandler: allow(pool, 'ADMIN'),
+    },
+    (request) =>
+      runCommand(pool, request, (tx, user) =>
+        setPhone(tx, user.id, request.params.id, request.body.phone),
+      ),
+  );
+
   app.get(
     '/push/key',
     {

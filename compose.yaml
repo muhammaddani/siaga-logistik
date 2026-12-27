@@ -23,6 +23,17 @@ services:
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       STORAGE_PATH: /var/lib/siaga/database
+      # Tidak wajib. Lihat docs/panduan/pemasangan.md, bagian jarak lewat jalan dan WhatsApp/SMS.
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
+      ROUTING_URL: ${ROUTING_URL:-}
+      MESSAGE_CHANNEL: ${MESSAGE_CHANNEL:-off}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_TEMPLATE: ${WHATSAPP_TEMPLATE:-kabar_siaga}
+      SMS_API_URL: ${SMS_API_URL:-https://api.twilio.com/2010-04-01}
+      SMS_ACCOUNT_SID: ${SMS_ACCOUNT_SID:-}
+      SMS_AUTH_TOKEN: ${SMS_AUTH_TOKEN:-}
+      SMS_FROM: ${SMS_FROM:-}
     volumes:
       # Hanya untuk membaca sisa ruang disk tempat database berada; isinya tidak dibaca.
       - data:/var/lib/siaga/database:ro

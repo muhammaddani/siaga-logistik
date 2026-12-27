@@ -1,0 +1,33 @@
+# Gerbang HTTPS bersama untuk beberapa operasi di satu server. Jalankan lewat scripts/operasi.sh,
+# bukan langsung. Setiap operasi punya aplikasi, database, dan cadangannya sendiri
+# (compose.operasi.yaml); gerbang ini hanya meneruskan setiap domain ke aplikasinya.
+name: siaga-gerbang
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    ports:
+      - "${GERBANG_IP:-0.0.0.0}:80:80"
+      - "${GERBANG_IP:-0.0.0.0}:443:443"
+      - "${GERBANG_IP:-0.0.0.0}:443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile.gerbang:/etc/caddy/Caddyfile:ro
+      # Satu berkas per operasi, ditulis scripts/operasi.sh. Hanya folder ini, bukan .env operasi.
+      - ./operasi/gerbang:/etc/caddy/operasi:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      gerbang:
+        ipv4_address: 172.31.0.10
+    restart: unless-stopped
+
+networks:
+  gerbang:
+    name: siaga-gerbang
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

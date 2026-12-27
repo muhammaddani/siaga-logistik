@@ -75,6 +75,13 @@ Notifikasi memakai Web Push standar: tanpa akun pihak ketiga, dan isinya terenkr
 - Alamat langganan hanya boleh mengarah ke layanan push resmi (Google, Mozilla, Apple, Microsoft), agar server tidak bisa disuruh menghubungi alamat internal (SSRF).
 - Langganan dilepas saat pengguna keluar, saat kata sandinya direset, atau saat akunnya dinonaktifkan, agar HP yang hilang atau dipakai bergantian tidak menerima kabar milik orang lain.
 
+### Impor, peta, pesan, dan beberapa operasi
+
+- **Impor dari CSV** dibaca di browser (titik koma ala Excel Indonesia atau koma, angka dan tanggal gaya Indonesia), lalu server memeriksa setiap baris dengan skema yang sama dengan formulirnya. Satu baris salah membatalkan semuanya, dengan nomor baris seperti di Excel. Impor pengguna tidak lewat `runCommand`, karena jawabannya berisi kata sandi awal acak yang tidak boleh tersimpan di tabel idempotensi.
+- **Jarak dari peta** diminta ke layanan kompatibel OSRM (`/table/v1/driving`) dan disimpan di `road_distances` beserta koordinat saat dihitung, sehingga usulan tidak menunggu peta setiap kali. Peta gagal berarti jarak tersimpan dan garis lurus, bukan galat. Urutannya: tanda koordinator, lalu peta, lalu garis lurus.
+- **WhatsApp/SMS** adalah saluran cadangan di pekerja notifikasi yang sama: kabar untuk pengguna tanpa perangkat Web Push dikirim ke nomornya. Penggabungan kabar dan coba ulang berlaku sama; jawaban 4xx dari penyedia tidak dicoba ulang. Aplikasi menolak menyala bila penyedia dipilih tetapi isiannya tidak lengkap.
+- **Beberapa operasi** dijalankan sebagai instans terpisah di belakang satu gerbang Caddy (`compose.gerbang.yaml`, `compose.operasi.yaml`, `scripts/operasi.sh`), bukan sebagai kolom `operation_id` di setiap tabel. Pemisahan di tingkat database membuat kebocoran data antaroperasi mustahil karena satu kueri yang lupa disaring, menjaga satu rantai audit per operasi, dan membuat penutupan operasi cukup dengan menghapus satu proyek. Bayarannya: akun tidak dibagi antaroperasi, dan setiap operasi memakai memori sendiri.
+
 ### 5. Jejak audit berantai
 
 Setiap baris menyimpan SHA-256 dari isinya dan hash baris sebelumnya. Penulisan diserialkan dengan advisory lock. Ini membatasi jumlah tulis per detik, dan dapat diterima untuk beban kerja logistik.

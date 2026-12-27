@@ -21,6 +21,8 @@ Admin punya semua kemampuan koordinator (lihat [panduan koordinator](koordinator
 
 Urutan ini penting karena akun petugas harus terikat ke lokasi yang sudah ada.
 
+Untuk puluhan posko atau ratusan petugas, pakai **Data induk → Impor dari Excel** untuk langkah 2 sampai 5. Lihat [impor dari Excel](koordinator.md#impor-dari-excel).
+
 1. **Admin pertama** dibuat oleh pemasang server (lihat [panduan pemasangan](pemasangan.md#3-membuat-admin-pertama)). Masuk, lalu ganti kata sandinya di **Akun**.
 2. **Lokasi.** Di **Data induk**, tambah semua gudang dan posko lengkap dengan koordinat. Lihat [cara menambah lokasi](koordinator.md#menambah-lokasi).
 3. **Barang.** Tambah semua jenis barang, tentukan satuannya, kebutuhan per orang per hari untuk kebutuhan harian, dan apakah punya tanggal kedaluwarsa. Lihat [cara menambah barang](koordinator.md#menambah-dan-mengubah-barang). Pikirkan satuan baik-baik, karena tidak bisa diubah setelah barang dipakai.
@@ -45,9 +47,12 @@ Jangan pernah memakai data contoh (`seed-demo`) pada pemasangan sungguhan.
    | Petugas posko  | Petugas di satu posko                | Wajib, posko  |
 
 5. Untuk petugas gudang dan posko, pilih **Lokasi tugas**.
-6. Tekan **Tambah pengguna**.
+6. Isi **Nomor HP** bila server memakai kabar WhatsApp atau SMS (tidak wajib). Nomor ini juga bisa diubah nanti lewat tombol **Nomor HP** di daftar pengguna, atau oleh petugasnya sendiri di **Akun**.
+7. Tekan **Tambah pengguna**.
 
 Sampaikan kata sandi awal secara langsung atau lewat telepon, jangan di grup pesan yang ramai.
+
+**Banyak pengguna sekaligus:** di **Impor dari Excel**, pilih **Pengguna**. Kolomnya `nama_pengguna`, `nama`, `peran`, `lokasi` (nama lokasi persis seperti di Data induk), dan `nomor_hp` (tidak wajib). Setiap akun mendapat kata sandi awal acak. Setelah tersimpan, tekan **Unduh kata sandi awal**: daftar itu hanya muncul sekali dan tidak disimpan di server. Bagikan kata sandinya langsung kepada setiap orang, lalu hapus berkasnya.
 
 Buat satu akun untuk setiap orang, bukan satu akun untuk satu posko yang dipakai bergantian. Dengan begitu jejak audit menunjukkan siapa melakukan apa, dan aturan "yang memberangkatkan tidak boleh menerima" benar-benar berarti.
 

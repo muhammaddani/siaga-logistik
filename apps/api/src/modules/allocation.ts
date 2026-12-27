@@ -14,6 +14,7 @@ import { runCommand } from '../lib/command.ts';
 import { first, insertId, rows, transaction } from '../lib/db.ts';
 import { conflict, invalid } from '../lib/errors.ts';
 import { notifyGrouped } from '../lib/push.ts';
+import { roadDistances } from '../lib/routing.ts';
 import { changeStock, pickBatches } from '../lib/stock.ts';
 import { LINE_PROGRESS } from './requests.ts';
 import type { App, Context } from './types.ts';
@@ -27,7 +28,7 @@ interface DemandRow extends Omit<DemandLine, 'coverageDays' | 'vulnerableShare' 
   poskoStock: number;
 }
 
-export function allocationRoutes(app: App, { pool }: Context) {
+export function allocationRoutes(app: App, { pool, config }: Context) {
   app.get(
     '/allocation/plan',
     {
@@ -38,7 +39,7 @@ export function allocationRoutes(app: App, { pool }: Context) {
       },
       preHandler: allow(pool, 'ADMIN', 'KOORDINATOR'),
     },
-    async () => {
+    async (request) => {
       const [demandRows, supplyRows, routes] = await transaction(
         pool,
         async (tx) =>
@@ -91,10 +92,28 @@ export function allocationRoutes(app: App, { pool }: Context) {
         vulnerableShare: d.population > 0 ? d.vulnerable / d.population : 0,
         location: { lat: d.lat, lng: d.lng },
       }));
+      // Jarak lewat jalan dari peta, bila ada. Tanda koordinator (putus, jarak tempuh) selalu menang.
+      const unique = <T extends { id: number }>(places: T[]) => [
+        ...new Map(places.map((p) => [p.id, p])).values(),
+      ];
+      const road = await roadDistances(
+        pool,
+        config.routingUrl,
+        unique(supplyRows.map((s) => ({ id: s.warehouseId, lat: s.lat, lng: s.lng }))),
+        unique(demandRows.map((d) => ({ id: d.poskoId, lat: d.lat, lng: d.lng }))),
+        request.log,
+      );
+      const marked = new Set(routes.map((r) => `${r.warehouseId}:${r.poskoId}`));
+      const fromMap = [...road.km]
+        .filter(([pair]) => !marked.has(pair))
+        .map(([pair, km]) => {
+          const [warehouseId = 0, poskoId = 0] = pair.split(':').map(Number);
+          return { warehouseId, poskoId, blocked: false, roadKm: km };
+        });
       const lines = planAllocation(
         demands,
         supplyRows.map(({ lat, lng, ...s }) => ({ ...s, location: { lat, lng } })),
-        routes,
+        [...routes, ...fromMap],
       );
 
       const unmet = new Map<number, number>();
@@ -102,6 +121,7 @@ export function allocationRoutes(app: App, { pool }: Context) {
       for (const l of lines) unmet.set(l.itemId, (unmet.get(l.itemId) ?? 0) - l.quantity);
       return {
         lines,
+        routing: road.status,
         unmet: [...unmet].flatMap(([itemId, quantity]) =>
           quantity > 0 ? [{ itemId, quantity }] : [],
         ),

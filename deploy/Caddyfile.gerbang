@@ -1,0 +1,3 @@
+# Gerbang bersama: satu blok per operasi, ditulis scripts/operasi.sh ke operasi/gerbang/<nama>.caddy.
+# Domain sungguhan mendapat sertifikat Let's Encrypt; *.localhost dari otoritas lokal Caddy.
+import /etc/caddy/operasi/*.caddy

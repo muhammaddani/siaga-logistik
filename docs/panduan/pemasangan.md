@@ -246,7 +246,44 @@ Setelah operasi selesai:
 3. Simpan hash audit terakhir dan satu cadangan akhir di tempat arsip lembaga.
 4. Nonaktifkan semua akun, lalu matikan server.
 
-Untuk operasi baru di tempat lain, buat pemasangan baru dengan database kosong.
+Untuk operasi baru di tempat lain, buat pemasangan baru dengan database kosong, atau tambahkan operasi di server yang sama. Lihat [beberapa operasi di satu server](#beberapa-operasi-di-satu-server).
+
+## Beberapa operasi di satu server
+
+Satu server bisa menjalankan beberapa operasi sekaligus, misalnya banjir di Padang dan gempa di Cianjur. Setiap operasi punya aplikasi, database, cadangan, jejak audit, akun, dan domainnya sendiri. Satu gerbang HTTPS bersama meneruskan setiap domain ke operasinya. Data antaroperasi tidak tercampur, dan satu operasi bisa ditutup atau dihapus tanpa menyentuh yang lain.
+
+Mode ini menggantikan `compose.prod.yaml`; jangan jalankan keduanya bersamaan karena sama-sama memakai port 80 dan 443.
+
+1. Arahkan setiap domain operasi ke server, misalnya `banjir-padang.lembaga-anda.or.id`.
+2. Buat operasinya:
+
+   ```sh
+   scripts/operasi.sh tambah banjir-padang banjir-padang.lembaga-anda.or.id
+   ```
+
+   Ini membuat folder `operasi/banjir-padang/` berisi `.env` dengan kata sandi database acak, menyalakan gerbang bila belum, membangun dan menyalakan aplikasinya, lalu mendaftarkan domainnya di gerbang.
+
+3. Buat admin pertamanya:
+
+   ```sh
+   ADMIN_PASSWORD='kata-sandi-panjang' scripts/operasi.sh admin banjir-padang admin "Nama Admin"
+   ```
+
+Perintah lain:
+
+| Perintah                                                          | Gunanya                                            |
+| ----------------------------------------------------------------- | -------------------------------------------------- |
+| `scripts/operasi.sh daftar`                                       | Semua operasi, domain, dan keadaannya              |
+| `scripts/operasi.sh jalankan <nama> docker compose logs -f app`   | Log satu operasi                                   |
+| `scripts/operasi.sh jalankan <nama> scripts/cadangkan.sh`         | Cadangan satu operasi                              |
+| `scripts/operasi.sh jalankan <nama> scripts/pulihkan.sh <berkas>` | Pulihkan satu operasi                              |
+| `scripts/operasi.sh perbarui`                                     | Cadangkan, lalu bangun ulang semua operasi         |
+| `scripts/operasi.sh hentikan <nama>` / `nyalakan <nama>`          | Matikan sementara atau nyalakan lagi               |
+| `scripts/operasi.sh hapus <nama>`                                 | Cadangan terakhir, lalu hapus seluruh data operasi |
+
+Pengaturan tambahan untuk satu operasi, misalnya `MESSAGE_CHANNEL` atau `BACKUP_KEEP_DAYS`, ditulis di `operasi/<nama>/.env`, lalu `scripts/operasi.sh nyalakan <nama>`. Untuk jarak lewat jalan, siapkan peta wilayah operasi itu dengan `scripts/siapkan-peta.sh <wilayah> operasi/<nama>/peta`, lalu tambahkan `PETA=ya` dan `PETA_DIR=./operasi/<nama>/peta` ke `.env` operasinya. Setiap operasi memuat petanya sendiri, karena bencana di wilayah berbeda butuh peta berbeda.
+
+Folder `operasi/` berisi rahasia dan cadangan: jangan masukkan ke Git, dan salin cadangannya ke luar server seperti cadangan biasa.
 
 ## Keamanan server
 
@@ -264,6 +301,51 @@ Notifikasi berjalan tanpa pengaturan tambahan. Yang perlu diperhatikan:
 - **Kunci VAPID** dibuat otomatis sekali dan disimpan di database, jadi ikut tercadangkan. Kalau database dibuat baru tanpa memulihkan cadangan, setiap petugas perlu menekan **Aktifkan notifikasi** lagi.
 - `PUSH_CONTACT` (tidak wajib) diisi alamat `mailto:` atau `https:` yang bisa dihubungi penyedia layanan push bila ada masalah. Bawaannya alamat aplikasi.
 - `PUSH_DELIVERY=off` mematikan pengiriman, misalnya di pemasangan percobaan. Notifikasi tetap diantrekan.
+
+### Kabar lewat WhatsApp atau SMS
+
+Tidak wajib. Petugas yang HP-nya belum menerima notifikasi aplikasi, misalnya HP lama atau iPhone yang belum memasang aplikasinya, mendapat kabar yang sama lewat WhatsApp atau SMS ke nomor di akunnya. Kabar sejenis tetap digabung, jadi biaya pesan terkendali. Yang HP-nya sudah menerima notifikasi tidak dikirimi pesan.
+
+**WhatsApp** memakai WhatsApp Cloud API resmi dari Meta:
+
+1. Buat aplikasi WhatsApp Business di developers.facebook.com, daftarkan nomor pengirim, dan buat token akses permanen (pengguna sistem).
+2. Buat templat pesan kategori **Utility** bernama `kabar_siaga`, bahasa Indonesia, dengan isi berisi dua isian, misalnya: `{{1}}` di baris pertama dan `{{2}}` di baris kedua. Tunggu sampai disetujui Meta.
+3. Di `.env` isi:
+
+   ```sh
+   MESSAGE_CHANNEL=whatsapp
+   WHATSAPP_TOKEN=token-akses
+   WHATSAPP_PHONE_NUMBER_ID=id-nomor-pengirim
+   # WHATSAPP_TEMPLATE=kabar_siaga
+   ```
+
+**SMS** memakai API bergaya Twilio, yang juga ditiru sejumlah penyedia lain. Untuk penyedia lain, isi `SMS_API_URL` dengan alamat API-nya yang sejenis.
+
+```sh
+MESSAGE_CHANNEL=sms
+SMS_ACCOUNT_SID=AC...
+SMS_AUTH_TOKEN=...
+SMS_FROM=+62...          # nomor atau nama pengirim yang terdaftar di penyedia
+# SMS_API_URL=https://api.twilio.com/2010-04-01
+```
+
+Lalu jalankan `docker compose up -d`. Aplikasi menolak menyala kalau isian penyedianya belum lengkap, agar tidak ada yang mengira kabar terkirim padahal tidak. Server harus bisa menghubungi `graph.facebook.com` (WhatsApp) atau alamat API SMS lewat HTTPS. Pesan yang ditolak penyedia (misalnya nomor tidak terdaftar di WhatsApp) tercatat di log aplikasi dan tidak dicoba ulang; saat penyedia sibuk, pesan dicoba ulang.
+
+### Jarak lewat jalan
+
+Tidak wajib. Tanpa peta, usulan alokasi memakai jarak garis lurus ditambah tanda **Kondisi jalan** dari koordinator. Dengan peta OpenStreetMap dan layanan OSRM di server yang sama, jaraknya jarak lewat jalan.
+
+1. Siapkan peta wilayah operasi sekali. Contoh untuk Sumatra:
+
+   ```sh
+   scripts/siapkan-peta.sh asia/indonesia/sumatra
+   ```
+
+   Wilayah lain: `asia/indonesia/java`, `sulawesi`, `kalimantan`, `nusa-tenggara`, `maluku`, `papua`, atau `asia/indonesia` untuk seluruh Indonesia. Persiapan Sumatra butuh sekitar 4 GB RAM dan puluhan menit; seluruh Indonesia beberapa kali lipat.
+
+2. Tambahkan `compose.peta.yaml` ke `COMPOSE_FILE` di `.env`, misalnya `COMPOSE_FILE=compose.yaml:compose.prod.yaml:compose.peta.yaml`, lalu jalankan `docker compose up -d`.
+
+Jarak dari peta disimpan di database dan dihitung ulang setelah 7 hari atau bila koordinat lokasi berubah. Kalau layanan peta mati, usulan tetap jalan dengan jarak tersimpan dan garis lurus, dan koordinator melihat peringatannya. Peta dari OpenStreetMap belum tentu tahu jalan yang baru putus karena bencana; untuk itu tetap pakai **Kondisi jalan**. Jalankan ulang `scripts/siapkan-peta.sh` sesekali untuk memperbarui peta.
 
 ### Batas permintaan
 

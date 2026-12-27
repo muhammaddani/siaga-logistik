@@ -339,10 +339,12 @@ describe('matriks hak akses', () => {
     'GET /items': EVERYONE,
     'POST /items': CENTRAL,
     'POST /items/{id}': CENTRAL,
+    'POST /import/{kind}': CENTRAL,
     'GET /users': ['admin'],
     'POST /users': ['admin'],
     'POST /users/{id}/active': ['admin'],
     'POST /users/{id}/password': ['admin'],
+    'POST /users/{id}/phone': ['admin'],
     'GET /stock': EVERYONE,
     'GET /stock/movements': EVERYONE,
     'POST /stock/receipts': [...CENTRAL, 'gudang.padang'],
@@ -368,6 +370,8 @@ describe('matriks hak akses', () => {
     'POST /push/subscriptions': EVERYONE,
     'POST /push/subscriptions/remove': EVERYONE,
     'POST /push/test': EVERYONE,
+    'GET /push/phone': EVERYONE,
+    'POST /push/phone': EVERYONE,
     'GET /reports/summary': CENTRAL,
     'GET /reports/pergerakan-stok.csv': EVERYONE,
     'GET /reports/pengiriman.csv': EVERYONE,
@@ -433,6 +437,8 @@ describe('matriks hak akses', () => {
       },
       'POST /routes/clear': { warehouseId: padang, poskoId: melati },
       'POST /audit/seal-check': { seal: '1-0000000000000000' },
+      'POST /import/{kind}': { rows: [{}] },
+      'POST /users/{id}/phone': { phone: null },
       'POST /shipments/{id}/dispatch': { driverName: 'x', vehicle: 'x' },
       'POST /shipments/{id}/receive': {
         receiverName: 'x',
@@ -446,7 +452,10 @@ describe('matriks hak akses', () => {
         const client = { admin, koordinator, 'gudang.padang': gudang, 'posko.melati': posko }[
           username
         ];
-        const response = await client?.post(path.replace('{id}', '1'), bodies[route]);
+        const response = await client?.post(
+          path.replace('{id}', '1').replace('{kind}', 'lokasi'),
+          bodies[route],
+        );
         expect([username, route, response?.statusCode]).toEqual([username, route, 403]);
       }
     }
