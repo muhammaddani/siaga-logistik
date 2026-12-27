@@ -8,7 +8,7 @@ Untuk petugas di gudang bantuan. Anda bertugas mencatat bantuan yang masuk, meny
 >
 > **Stok → Catat bantuan masuk.** Isi asal bantuan, barang, jumlah, dan **tanggal kedaluwarsa yang tertera di kemasan**. Satu tanggal, satu baris.
 >
-> **Aktifkan notifikasi** di **Akun** agar HP memberi tahu saat ada kiriman baru yang harus disiapkan.
+> **Aktifkan notifikasi** di **Akun** agar HP memberi tahu saat ada kiriman baru yang harus disiapkan. Kalau koordinator menyetujui banyak kiriman beruntun, kabarnya digabung menjadi satu ringkasan paling sering tiap 2 menit.
 >
 > **Saat ada kiriman disetujui**
 >

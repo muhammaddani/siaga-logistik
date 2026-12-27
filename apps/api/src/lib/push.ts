@@ -81,10 +81,10 @@ export async function notifyLocation(
   if (result.rowCount) await tx.query(`NOTIFY ${CHANNEL}`);
 }
 
-/** Jeda penggabungan: kabar sejenis untuk pusat paling sering sekali dalam rentang ini. */
+/** Jeda penggabungan: kabar sejenis untuk satu orang paling sering sekali dalam rentang ini. */
 export const DIGEST_MINUTES = 2;
 
-/** Kelompok kabar untuk pusat. Satu kelompok tampil sebagai satu kartu di HP (tag yang sama). */
+/** Kelompok kabar yang digabung. Satu kelompok tampil sebagai satu kartu di HP (tag yang sama). */
 const GROUPS = {
   kritis: {
     tag: 'permintaan-kritis',
@@ -98,6 +98,12 @@ const GROUPS = {
     title: (n: number) => `${n} kiriman tiba dengan selisih`,
     closing: 'Telusuri penyebabnya bersama gudang dan sopir.',
   },
+  siapkan: {
+    tag: 'siapkan',
+    url: '/pengiriman',
+    title: (n: number) => `${n} kiriman baru untuk disiapkan`,
+    closing: 'Siapkan barangnya dan cetak surat jalan.',
+  },
 } as const;
 export type Group = keyof typeof GROUPS;
 
@@ -108,16 +114,19 @@ const listOf = (labels: string[]) =>
     : `${labels.slice(0, 3).join(', ')}, dan ${labels.length - 3} lainnya`;
 
 /**
- * Antrekan kabar untuk koordinator dan admin. Bila masih ada kabar sejenis yang belum terkirim,
- * kejadian ini digabung ke sana. Bila kabar sejenis baru saja terkirim, yang ini ditahan sampai
- * jedanya habis agar kejadian berikutnya bisa ikut digabung. Selain itu langsung dikirim.
+ * Antrekan kabar berkelompok untuk koordinator dan admin (`to` = 'pusat') atau untuk petugas satu
+ * lokasi. Setiap label mewakili satu kejadian atau satu kiriman. Bila masih ada kabar sejenis yang
+ * belum terkirim, label ini digabung ke sana. Bila kabar sejenis baru saja terkirim, yang ini
+ * ditahan sampai jedanya habis agar kejadian berikutnya bisa ikut digabung. Selain itu langsung
+ * dikirim.
  */
-export async function notifyCentral(
+export async function notifyGrouped(
   tx: Queryable,
   actorId: number,
+  to: 'pusat' | { locationId: number },
   group: Group,
   message: Pick<Message, 'title' | 'body'>,
-  label: string,
+  labels: string[],
 ): Promise<void> {
   const g = GROUPS[group];
   // Kejadian yang bersamaan saling melihat kabar yang belum terkirim, sehingga benar-benar
@@ -126,24 +135,47 @@ export async function notifyCentral(
   const result = await tx.query<{ due: boolean }>(
     `WITH recipients AS (
        SELECT u.id FROM users u
-       WHERE u.active AND u.id <> $1 AND u.role IN ('ADMIN', 'KOORDINATOR')
+       WHERE u.active AND u.id <> $1
+         AND CASE WHEN $9::int IS NULL THEN u.role IN ('ADMIN', 'KOORDINATOR')
+                  ELSE u.location_id = $9 END
          AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)
      ), merged AS (
-       UPDATE notifications n SET merged = n.merged + 1, labels = n.labels || $2::text
+       UPDATE notifications n
+       SET merged = n.merged + cardinality($2::text[]), labels = n.labels || $2::text[]
        FROM recipients r WHERE n.user_id = r.id AND n.group_key = $3 AND n.attempts = 0
        RETURNING n.user_id
      )
-     INSERT INTO notifications (user_id, title, body, url, tag, group_key, labels, next_attempt_at)
-     SELECT r.id, $4, $5, $6, $7, $3, ARRAY[$2::text],
+     INSERT INTO notifications (user_id, title, body, url, tag, group_key, merged, labels,
+                                next_attempt_at)
+     SELECT r.id, $4, $5, $6, $7, $3, cardinality($2::text[]), $2::text[],
             greatest(now(), coalesce(
               (SELECT g.last_sent_at + make_interval(mins => $8) FROM notification_groups g
                WHERE g.user_id = r.id AND g.group_key = $3), now()))
      FROM recipients r WHERE r.id NOT IN (SELECT user_id FROM merged)
      RETURNING next_attempt_at <= now() AS due`,
-    [actorId, label, group, message.title, message.body, g.url, g.tag, DIGEST_MINUTES],
+    [
+      actorId,
+      labels,
+      group,
+      message.title,
+      message.body,
+      g.url,
+      g.tag,
+      DIGEST_MINUTES,
+      to === 'pusat' ? null : to.locationId,
+    ],
   );
   if (result.rows.some((row) => row.due)) await tx.query(`NOTIFY ${CHANNEL}`);
 }
+
+/** Kabar satu kejadian untuk koordinator dan admin, digabung dengan yang sejenis. */
+export const notifyCentral = (
+  tx: Queryable,
+  actorId: number,
+  group: Group,
+  message: Pick<Message, 'title' | 'body'>,
+  label: string,
+) => notifyGrouped(tx, actorId, 'pusat', group, message, [label]);
 
 /** Judul dan isi yang dikirim: kabar tunggal apa adanya, gabungan sebagai ringkasan. */
 function composed(note: {

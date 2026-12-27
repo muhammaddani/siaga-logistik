@@ -12,7 +12,7 @@ import { allow } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { insertId, rows, transaction } from '../lib/db.ts';
 import { conflict, invalid } from '../lib/errors.ts';
-import { notifyLocation } from '../lib/push.ts';
+import { notifyGrouped } from '../lib/push.ts';
 import { changeStock, pickBatches } from '../lib/stock.ts';
 import { LINE_PROGRESS } from './requests.ts';
 import type { App, Context } from './types.ts';
@@ -175,7 +175,7 @@ export function allocationRoutes(app: App, { pool }: Context) {
         }
 
         const poskoOf = new Map(open.map((r) => [r.id, r.poskoId]));
-        const shipmentIds: number[] = [];
+        const created: { id: number; warehouseId: number; poskoId: number }[] = [];
         for (const group of shipments.values()) {
           const head = group[0];
           if (!head) continue;
@@ -192,21 +192,41 @@ export function allocationRoutes(app: App, { pool }: Context) {
               [id, line.itemId, line.expiresOn, line.quantity],
             );
           }
-          shipmentIds.push(id);
-        }
-        const perWarehouse = new Map<number, number>();
-        for (const group of shipments.values()) {
-          const warehouseId = group[0]?.warehouseId;
-          if (warehouseId) perWarehouse.set(warehouseId, (perWarehouse.get(warehouseId) ?? 0) + 1);
-        }
-        for (const [warehouseId, count] of perWarehouse) {
-          await notifyLocation(tx, user.id, warehouseId, {
-            title: 'Kiriman baru untuk disiapkan',
-            body: `Koordinator menyetujui ${count} kiriman. Siapkan barangnya dan cetak surat jalan.`,
-            url: '/pengiriman',
-            tag: `siapkan-${warehouseId}`,
+          created.push({
+            id,
+            warehouseId: head.warehouseId,
+            poskoId: poskoOf.get(head.requestId) ?? 0,
           });
         }
+        // Kabar ke tiap gudang asal: satu label per kiriman, digabung bila koordinator menyetujui beruntun.
+        const poskoNames = new Map(
+          (
+            await rows<{ id: number; name: string }>(
+              tx,
+              'SELECT id, name FROM locations WHERE id = ANY($1)',
+              [created.map((c) => c.poskoId)],
+            )
+          ).map((l) => [l.id, l.name]),
+        );
+        const perWarehouse = new Map<number, string[]>();
+        for (const c of created) {
+          const label = `#${c.id} ke ${poskoNames.get(c.poskoId) ?? 'posko'}`;
+          perWarehouse.set(c.warehouseId, [...(perWarehouse.get(c.warehouseId) ?? []), label]);
+        }
+        for (const [warehouseId, labels] of perWarehouse) {
+          await notifyGrouped(
+            tx,
+            user.id,
+            { locationId: warehouseId },
+            'siapkan',
+            {
+              title: 'Kiriman baru untuk disiapkan',
+              body: `Pengiriman ${labels[0]} disetujui koordinator. Siapkan barangnya dan cetak surat jalan.`,
+            },
+            labels,
+          );
+        }
+        const shipmentIds = created.map((c) => c.id);
         await appendAudit(tx, {
           actorId: user.id,
           action: 'SETUJUI_ALOKASI',

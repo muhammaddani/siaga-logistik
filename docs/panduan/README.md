@@ -91,7 +91,7 @@ Cara mengaktifkan:
 2. Tekan **Aktifkan notifikasi**, lalu pilih **Izinkan** saat browser bertanya.
 3. Tekan **Kirim notifikasi uji**. Notifikasi harus muncul dalam beberapa detik.
 
-Kalau banyak permintaan kritis atau kiriman bermasalah datang bersamaan, koordinator dan admin tidak dibanjiri: kabar pertama langsung dikirim, lalu kabar sejenis yang menyusul dalam 2 menit digabung menjadi satu ringkasan, misalnya **"4 permintaan kritis baru"**. Di HP hanya tampil satu kartu per jenis kabar, yang diperbarui. Daftar lengkapnya selalu ada di **Perlu tindakan** dan **Alokasi**.
+Kalau banyak kabar sejenis datang bersamaan, HP tidak dibanjiri: kabar pertama langsung dikirim, lalu yang menyusul dalam 2 menit digabung menjadi satu ringkasan, misalnya **"4 permintaan kritis baru"** untuk koordinator atau **"5 kiriman baru untuk disiapkan"** untuk gudang. Di HP hanya tampil satu kartu per jenis kabar, yang diperbarui. Daftar lengkapnya selalu ada di **Perlu tindakan**, **Alokasi**, dan **Pengiriman**.
 
 Aktifkan di setiap HP yang Anda pakai. Di iPhone, pasang aplikasi di layar utama dulu, lalu buka dari sana, karena Safari baru menyediakan notifikasi untuk aplikasi yang dipasang. Notifikasi butuh sinyal. Kabar yang belum sampai tetap dikirim begitu HP tersambung, selama tidak lewat sehari.
 

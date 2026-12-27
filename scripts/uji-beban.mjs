@@ -444,22 +444,23 @@ if (PUSH_FAKE) {
       SELECT id, actor_id, action, entity_id, detail FROM audit_log
       WHERE action IN ('BUAT_PERMINTAAN', 'SETUJUI_ALOKASI', 'BERANGKATKAN_PENGIRIMAN', 'TERIMA_DENGAN_SELISIH')
     ), target AS (
-      SELECT ev.id, u.id AS user_id FROM ev JOIN users u
+      SELECT ev.id, u.id AS user_id, 1 AS n FROM ev JOIN users u
         ON u.active AND u.id <> ev.actor_id AND u.role IN ('ADMIN', 'KOORDINATOR')
       WHERE (ev.action = 'BUAT_PERMINTAAN' AND ev.detail->>'urgency' = 'KRITIS')
          OR ev.action = 'TERIMA_DENGAN_SELISIH'
       UNION ALL
-      SELECT ev.id, u.id FROM ev
-      CROSS JOIN LATERAL (SELECT DISTINCT (l->>'warehouseId')::int AS w
-                          FROM json_array_elements(ev.detail->'lines') l) w
+      -- Gudang: satu kejadian per kiriman (satu kiriman per permintaan dan gudang asal).
+      SELECT ev.id, u.id, w.n FROM ev
+      CROSS JOIN LATERAL (SELECT (l->>'warehouseId')::int AS w, count(DISTINCT l->>'requestId') AS n
+                          FROM json_array_elements(ev.detail->'lines') l GROUP BY 1) w
       JOIN users u ON u.active AND u.id <> ev.actor_id AND u.location_id = w.w
       WHERE ev.action = 'SETUJUI_ALOKASI'
       UNION ALL
-      SELECT ev.id, u.id FROM ev JOIN shipments s ON s.id = ev.entity_id::int
+      SELECT ev.id, u.id, 1 FROM ev JOIN shipments s ON s.id = ev.entity_id::int
       JOIN users u ON u.active AND u.id <> ev.actor_id AND u.location_id = s.posko_id
       WHERE ev.action = 'BERANGKATKAN_PENGIRIMAN'
     )
-    SELECT p.endpoint, count(*) FROM target t JOIN push_subscriptions p ON p.user_id = t.user_id
+    SELECT p.endpoint, sum(t.n) FROM target t JOIN push_subscriptions p ON p.user_id = t.user_id
     GROUP BY p.endpoint`;
   const expected = new Map(
     lines(sql(expectedSql)).map((l) => {
@@ -523,6 +524,12 @@ if (PUSH_FAKE) {
   const perDevice = new Map();
   for (const r of central) perDevice.set(r.device, (perDevice.get(r.device) ?? 0) + 1);
   const busiest = Math.max(0, ...perDevice.values());
+  const warehouse = accepted.filter((r) => r.payload?.tag === 'siapkan');
+  const warehouseShipments = warehouse.reduce((sum, r) => sum + (r.payload?.count ?? 1), 0);
+  const perWarehouseDevice = new Map();
+  for (const r of warehouse)
+    perWarehouseDevice.set(r.device, (perWarehouseDevice.get(r.device) ?? 0) + 1);
+  const busiestWarehouse = Math.max(0, ...perWarehouseDevice.values());
 
   console.log(
     `HP berlangganan: ${devices.length}; antrean habis ${drainSeconds.toFixed(0)} detik setelah beban selesai`,
@@ -532,6 +539,9 @@ if (PUSH_FAKE) {
   );
   console.log(
     `Kabar untuk pusat digabung: ${centralEvents} kejadian menjadi ${central.length} notifikasi; HP koordinator tersibuk menerima ${busiest} notifikasi dalam ${((DURATION + drainSeconds * 1000) / 60_000).toFixed(1)} menit`,
+  );
+  console.log(
+    `Kabar untuk gudang digabung: ${warehouseShipments} kiriman menjadi ${warehouse.length} notifikasi; HP gudang tersibuk menerima ${busiestWarehouse} notifikasi`,
   );
   console.log(
     `Ditolak HP sibuk lalu dicoba ulang: ${records.filter((r) => r.status === 503).length}; dijawab hilang (410): ${records.filter((r) => r.status === 410).length}`,

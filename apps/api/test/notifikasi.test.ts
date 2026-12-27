@@ -414,3 +414,95 @@ describe('penggabungan kabar untuk pusat', () => {
     expect(single?.body).toContain(`#${id} Posko Contoh Anggrek`);
   });
 });
+
+describe('penggabungan kabar untuk gudang', () => {
+  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  let anggrek: Client;
+  let anggrekId: number;
+  let padangId: number;
+  /** Buat permintaan kecil dari posko lalu setujui semuanya dari Gudang Padang sekaligus. */
+  const approve = async (count: number) => {
+    const ids: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const created = await anggrek.post('/requests', {
+        poskoId: anggrekId,
+        urgency: 'SEDANG',
+        note: '',
+        lines: [{ itemId: 1, quantity: 1 }],
+      });
+      ids.push(created.json().id);
+    }
+    const lines = ids.map((requestId) => ({
+      requestId,
+      warehouseId: padangId,
+      itemId: 1,
+      quantity: 1,
+    }));
+    const approved = await koordinator.post('/allocation/approve', { lines });
+    expect(approved.statusCode).toBe(201);
+    return approved.json<{ shipmentIds: number[] }>().shipmentIds;
+  };
+  /** Kirim yang sudah waktunya dan kembalikan isi yang sampai ke HP Gudang Padang. */
+  const deliverToWarehouse = async () => {
+    const payloads: Record<string, unknown>[] = [];
+    await deliverPending(t.pool, config, async (subscription, payload) => {
+      if (subscription.endpoint === device('padang').endpoint) payloads.push(JSON.parse(payload));
+    });
+    return payloads;
+  };
+
+  beforeAll(async () => {
+    await clearQueue();
+    await t.pool.query('DELETE FROM notification_groups');
+    await t.pool.query('DELETE FROM push_subscriptions');
+    await padang.post('/push/subscriptions', device('padang'));
+    await agam.post('/push/subscriptions', device('agam'));
+    anggrek = await t.login('posko.anggrek');
+    anggrekId = await idOf(t.pool, 'locations', 'Posko Contoh Anggrek');
+    padangId = await idOf(t.pool, 'locations', 'Gudang Contoh Padang');
+  });
+
+  it('kiriman pertama langsung dikabarkan apa adanya, hanya ke gudang asalnya', async () => {
+    const [id] = await approve(1);
+    const queuedFor = (await queued()).map((n) => n.username);
+    expect(queuedFor).toEqual(['gudang.padang']);
+    expect(await deliverToWarehouse()).toEqual([
+      {
+        title: 'Kiriman baru untuk disiapkan',
+        body: `Pengiriman #${id} ke Posko Contoh Anggrek disetujui koordinator. Siapkan barangnya dan cetak surat jalan.`,
+        url: '/pengiriman',
+        tag: 'siapkan',
+        count: 1,
+      },
+    ]);
+  });
+
+  it('persetujuan beruntun ditahan lalu dikirim sebagai satu ringkasan per gudang', async () => {
+    const first = await approve(1);
+    const second = await approve(2);
+    expect(await deliverToWarehouse()).toEqual([]);
+    await t.pool.query('UPDATE notifications SET next_attempt_at = now()');
+    const payloads = await deliverToWarehouse();
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0]).toMatchObject({
+      title: '3 kiriman baru untuk disiapkan',
+      tag: 'siapkan',
+      count: 3,
+    });
+    for (const id of [...first, ...second]) expect(payloads[0]?.body).toContain(`#${id} `);
+  });
+
+  it('satu persetujuan berisi beberapa kiriman langsung tampil sebagai ringkasan', async () => {
+    await t.pool.query('DELETE FROM notification_groups');
+    const ids = await approve(2);
+    expect(await deliverToWarehouse()).toEqual([
+      {
+        title: '2 kiriman baru untuk disiapkan',
+        body: `#${ids[0]} ke Posko Contoh Anggrek, #${ids[1]} ke Posko Contoh Anggrek. Siapkan barangnya dan cetak surat jalan.`,
+        url: '/pengiriman',
+        tag: 'siapkan',
+        count: 2,
+      },
+    ]);
+  });
+});
