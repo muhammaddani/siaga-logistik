@@ -35,6 +35,7 @@ Proyek ini masih tahap awal dan **belum pernah dipakai pada bencana sungguhan**.
 | Admin                    | [Panduan admin](docs/panduan/admin.md)                                 |
 | Pemasang server          | [Panduan pemasangan](docs/panduan/pemasangan.md)                       |
 | Saat ada pesan penolakan | [Pemecahan masalah](docs/panduan/pemecahan-masalah.md)                 |
+| Uji coba sebelum bencana | [Uji coba satu hari](docs/panduan/uji-coba.md)                         |
 
 ## Coba di komputer sendiri
 

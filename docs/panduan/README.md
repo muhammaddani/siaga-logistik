@@ -12,6 +12,7 @@ Siaga Logistik mencatat perjalanan bantuan dari gudang sampai ke tangan pengungs
 | Admin (mengelola akun petugas)                       | [Panduan admin](admin.md)                 |
 | Pemasang dan perawat server                          | [Panduan pemasangan](pemasangan.md)       |
 | Siapa saja yang menemui pesan penolakan atau masalah | [Pemecahan masalah](pemecahan-masalah.md) |
+| Tim yang menguji coba sebelum bencana                | [Uji coba satu hari](uji-coba.md)         |
 
 Setiap panduan peran dibuka dengan ringkasan satu halaman yang bisa dicetak dan ditempel di posko atau gudang.
 
