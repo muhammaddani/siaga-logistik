@@ -488,14 +488,16 @@ if (PUSH_FAKE) {
       wrong.push(`${device}: tidak berhak, diterima ${g}`);
     }
   }
-  // Kabar keberangkatan bertanda unik per kiriman: tidak boleh sampai dua kali ke HP yang sama.
-  const perTag = new Map();
-  for (const r of accepted) {
-    const tag = r.payload?.tag ?? '';
-    if (!tag.startsWith('kiriman-')) continue;
-    perTag.set(`${r.device}|${tag}`, (perTag.get(`${r.device}|${tag}`) ?? 0) + 1);
-  }
-  const duplicates = [...perTag.values()].reduce((sum, n) => sum + Math.max(0, n - 1), 0);
+  // Kabar keberangkatan, tunggal atau ringkasan, menyebut nomor setiap kiriman. Satu kiriman tidak
+  // boleh sampai dua kali ke HP yang sama.
+  const departures = accepted
+    .filter((r) => r.payload?.tag === 'kiriman-berangkat')
+    .map((r) => ({ ...r, ids: [...(r.payload.body ?? '').matchAll(/#(\d+)/g)].map((m) => m[1]) }));
+  const perShipment = new Map();
+  for (const r of departures)
+    for (const id of r.ids)
+      perShipment.set(`${r.device}|${id}`, (perShipment.get(`${r.device}|${id}`) ?? 0) + 1);
+  const duplicates = [...perShipment.values()].reduce((sum, n) => sum + Math.max(0, n - 1), 0);
   const unreadable = accepted.filter((r) => r.error || !r.payload?.title || !r.payload?.url).length;
   const badHeaders = records.filter(
     (r) => !r.vapid || r.encoding !== 'aes128gcm' || r.ttl !== '86400',
@@ -509,12 +511,24 @@ if (PUSH_FAKE) {
            WHERE action = 'BERANGKATKAN_PENGIRIMAN'`),
     ).map((l) => {
       const [id, at] = l.split('|');
-      return [`kiriman-${id}`, Number(at)];
+      return [id, Number(at)];
     }),
   );
-  const latency = accepted
-    .filter((r) => dispatched.has(r.payload?.tag) && !r.device.startsWith('sibuk-'))
-    .map((r) => r.receivedAt - dispatched.get(r.payload.tag));
+  // Waktu tunggu per kiriman: kabar pertama langsung, yang digabung tertahan sampai jeda 2 menit.
+  const delays = departures
+    .filter((r) => !r.device.startsWith('sibuk-'))
+    .flatMap((r) =>
+      r.ids
+        .filter((id) => dispatched.has(id))
+        .map((id) => ({
+          ms: r.receivedAt - dispatched.get(id),
+          single: r.payload.count === 1,
+        })),
+    );
+  const latency = delays.filter((d) => d.single).map((d) => d.ms);
+  const longest = Math.max(0, ...delays.map((d) => d.ms));
+  const postNotes = departures.length;
+  const postShipments = departures.reduce((sum, r) => sum + (r.payload?.count ?? 1), 0);
   const totalExpected = [...expected.values()].reduce((a, b) => a + b, 0);
   // Penggabungan untuk pusat: berapa kejadian menjadi berapa notifikasi di HP koordinator.
   const central = accepted.filter((r) =>
@@ -544,11 +558,14 @@ if (PUSH_FAKE) {
     `Kabar untuk gudang digabung: ${warehouseShipments} kiriman menjadi ${warehouse.length} notifikasi; HP gudang tersibuk menerima ${busiestWarehouse} notifikasi`,
   );
   console.log(
+    `Kabar untuk posko digabung: ${postShipments} kiriman berangkat menjadi ${postNotes} notifikasi`,
+  );
+  console.log(
     `Ditolak HP sibuk lalu dicoba ulang: ${records.filter((r) => r.status === 503).length}; dijawab hilang (410): ${records.filter((r) => r.status === 410).length}`,
   );
   if (latency.length) {
     console.log(
-      `Kiriman berangkat sampai notifikasi tiba di HP posko: median ${pct(latency, 50)} ms, p95 ${pct(latency, 95)} ms, maks ${Math.max(...latency)} ms`,
+      `Kiriman berangkat sampai kabar tunggal tiba di HP posko: median ${pct(latency, 50)} ms, p95 ${pct(latency, 95)} ms; kiriman yang kabarnya digabung paling lama menunggu ${(longest / 1000).toFixed(0)} detik`,
     );
   }
   if (pending > 0) problems.push(`${pending} notifikasi masih antre setelah 5 menit`);

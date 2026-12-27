@@ -12,7 +12,7 @@ import { allow, assertLocation, currentUser } from '../lib/auth.ts';
 import { runCommand } from '../lib/command.ts';
 import { expiry, first, rows, type Tx } from '../lib/db.ts';
 import { conflict, forbidden, invalid, notFound } from '../lib/errors.ts';
-import { notifyCentral, notifyLocation } from '../lib/push.ts';
+import { notifyCentral, notifyGrouped } from '../lib/push.ts';
 import { changeStock } from '../lib/stock.ts';
 import { closeIfFulfilled } from './requests.ts';
 import type { App, Context } from './types.ts';
@@ -133,12 +133,17 @@ export function shipmentRoutes(app: App, { pool }: Context) {
         const from = await first<{ name: string }>(tx, 'SELECT name FROM locations WHERE id = $1', [
           s.warehouseId,
         ]);
-        await notifyLocation(tx, user.id, s.poskoId, {
-          title: 'Kiriman menuju posko',
-          body: `Pengiriman #${s.id} dari ${from?.name ?? 'gudang'} berangkat dengan ${vehicle}. Hitung isinya saat tiba.`,
-          url: '/pengiriman',
-          tag: `kiriman-${s.id}`,
-        });
+        await notifyGrouped(
+          tx,
+          user.id,
+          { locationId: s.poskoId },
+          'berangkat',
+          {
+            title: 'Kiriman menuju posko',
+            body: `Pengiriman #${s.id} dari ${from?.name ?? 'gudang'} berangkat dengan ${vehicle}. Hitung isinya saat tiba.`,
+          },
+          [`#${s.id} dari ${from?.name ?? 'gudang'}`],
+        );
         await appendAudit(tx, {
           actorId: user.id,
           action: 'BERANGKATKAN_PENGIRIMAN',

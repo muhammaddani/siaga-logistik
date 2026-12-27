@@ -506,3 +506,74 @@ describe('penggabungan kabar untuk gudang', () => {
     ]);
   });
 });
+
+describe('penggabungan kabar untuk posko', () => {
+  const config = { pushContact: 'https://siaga.contoh.or.id' };
+  let anggrek: Client;
+  /** Setujui `count` kiriman dari Gudang Padang ke Posko Anggrek, lalu berangkatkan semuanya. */
+  const dispatch = async (count: number) => {
+    const anggrekId = await idOf(t.pool, 'locations', 'Posko Contoh Anggrek');
+    const padangId = await idOf(t.pool, 'locations', 'Gudang Contoh Padang');
+    const lines = [];
+    for (let i = 0; i < count; i++) {
+      const created = await anggrek.post('/requests', {
+        poskoId: anggrekId,
+        urgency: 'SEDANG',
+        note: '',
+        lines: [{ itemId: 1, quantity: 1 }],
+      });
+      lines.push({ requestId: created.json().id, warehouseId: padangId, itemId: 1, quantity: 1 });
+    }
+    const approved = await koordinator.post('/allocation/approve', { lines });
+    const ids = approved.json<{ shipmentIds: number[] }>().shipmentIds;
+    for (const id of ids) {
+      const sent = await padang.post(`/shipments/${id}/dispatch`, {
+        driverName: 'S',
+        vehicle: 'BA 1 A',
+      });
+      expect(sent.statusCode).toBe(200);
+    }
+    return ids;
+  };
+  const deliverToPosko = async () => {
+    const payloads: Record<string, unknown>[] = [];
+    await deliverPending(t.pool, config, async (subscription, payload) => {
+      if (subscription.endpoint === device('anggrek').endpoint) payloads.push(JSON.parse(payload));
+    });
+    return payloads;
+  };
+
+  beforeAll(async () => {
+    await clearQueue();
+    await t.pool.query('DELETE FROM notification_groups');
+    await t.pool.query('DELETE FROM push_subscriptions');
+    anggrek = await t.login('posko.anggrek');
+    await anggrek.post('/push/subscriptions', device('anggrek'));
+  });
+
+  it('kiriman pertama langsung dikabarkan, yang berangkat beruntun digabung', async () => {
+    const [first] = await dispatch(1);
+    expect(await deliverToPosko()).toEqual([
+      {
+        title: 'Kiriman menuju posko',
+        body: `Pengiriman #${first} dari Gudang Contoh Padang berangkat dengan BA 1 A. Hitung isinya saat tiba.`,
+        url: '/pengiriman',
+        tag: 'kiriman-berangkat',
+        count: 1,
+      },
+    ]);
+
+    const later = await dispatch(2);
+    expect(await deliverToPosko()).toEqual([]);
+    await t.pool.query('UPDATE notifications SET next_attempt_at = now()');
+    expect(await deliverToPosko()).toEqual([
+      {
+        title: '2 kiriman menuju posko',
+        body: `#${later[0]} dari Gudang Contoh Padang, #${later[1]} dari Gudang Contoh Padang. Hitung isinya saat tiba.`,
+        url: '/pengiriman',
+        tag: 'kiriman-berangkat',
+        count: 2,
+      },
+    ]);
+  });
+});

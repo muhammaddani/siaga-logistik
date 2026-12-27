@@ -61,26 +61,6 @@ export async function vapidKeys(db: Queryable): Promise<VapidKeys> {
   return vapidKeys(db);
 }
 
-/**
- * Antrekan notifikasi untuk pengguna aktif di satu lokasi yang punya perangkat terdaftar, kecuali
- * pelakunya. Dipanggil di dalam transaksi kejadian; NOTIFY baru sampai ke pekerja setelah tersimpan.
- */
-export async function notifyLocation(
-  tx: Queryable,
-  actorId: number,
-  locationId: number,
-  message: Message,
-): Promise<void> {
-  const result = await tx.query(
-    `INSERT INTO notifications (user_id, title, body, url, tag)
-     SELECT u.id, $1, $2, $3, $4 FROM users u
-     WHERE u.active AND u.id <> $5 AND u.location_id = $6
-       AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)`,
-    [message.title, message.body, message.url, message.tag, actorId, locationId],
-  );
-  if (result.rowCount) await tx.query(`NOTIFY ${CHANNEL}`);
-}
-
 /** Jeda penggabungan: kabar sejenis untuk satu orang paling sering sekali dalam rentang ini. */
 export const DIGEST_MINUTES = 2;
 
@@ -103,6 +83,12 @@ const GROUPS = {
     url: '/pengiriman',
     title: (n: number) => `${n} kiriman baru untuk disiapkan`,
     closing: 'Siapkan barangnya dan cetak surat jalan.',
+  },
+  berangkat: {
+    tag: 'kiriman-berangkat',
+    url: '/pengiriman',
+    title: (n: number) => `${n} kiriman menuju posko`,
+    closing: 'Hitung isinya saat tiba.',
   },
 } as const;
 export type Group = keyof typeof GROUPS;

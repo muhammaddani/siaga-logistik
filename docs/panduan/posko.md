@@ -18,7 +18,7 @@ Untuk petugas di posko pengungsian. Anda bertugas meminta bantuan, menerima kiri
 > 3. Ada yang kurang atau rusak? **Wajib tulis alasannya** di Catatan.
 > 4. Tanda tangani surat jalan bersama sopir, lalu **foto barangnya dan surat jalan itu** di bagian Foto bukti.
 >
-> **Aktifkan notifikasi** di **Akun** agar HP memberi tahu saat kiriman berangkat menuju posko.
+> **Aktifkan notifikasi** di **Akun** agar HP memberi tahu saat kiriman berangkat menuju posko. Kalau beberapa kiriman berangkat beruntun, kabarnya digabung menjadi satu ringkasan berisi nomor setiap kiriman, paling sering tiap 2 menit.
 >
 > **Tidak ada sinyal?** Tetap catat seperti biasa. Catatan dikirim otomatis saat sinyal kembali. Jangan hapus data browser.
 
